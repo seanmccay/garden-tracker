@@ -1,0 +1,23 @@
+import type { ApiFromModules, FilterApi, FunctionReference } from "convex/server";
+import type * as checklist from "../checklist.js";
+import type * as crops from "../crops.js";
+import type * as packets from "../packets.js";
+import type * as seed from "../seed.js";
+import type * as snapshot from "../snapshot.js";
+import type * as tasks from "../tasks.js";
+import type * as trays from "../trays.js";
+import type * as week from "../week.js";
+
+declare const fullApi: ApiFromModules<{
+  checklist: typeof checklist;
+  crops: typeof crops;
+  packets: typeof packets;
+  seed: typeof seed;
+  snapshot: typeof snapshot;
+  tasks: typeof tasks;
+  trays: typeof trays;
+  week: typeof week;
+}>;
+
+export declare const api: FilterApi<typeof fullApi, FunctionReference<any, "public">>;
+export declare const internal: FilterApi<typeof fullApi, FunctionReference<any, "internal">>;

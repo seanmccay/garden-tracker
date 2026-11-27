@@ -1,0 +1,860 @@
+// Shelby's Garden: three tabs. app.ts answers from Convex, or from the demo when CONVEX_URL is empty.
+use Badge, EmptyState from "exact:content"
+
+routes nav
+  tab week "/"
+  addTask "/task/new"
+  logTemp "/temp"
+  tab inventory "/inventory"
+  packet "/inventory/packet/:id"
+  addPacket "/inventory/add-packet"
+  editPacket "/inventory/edit-packet/:id"
+  tray "/inventory/tray/:id"
+  addTray "/inventory/add-tray"
+  editTray "/inventory/edit-tray/:id"
+  tab guide "/guide"
+  crop "/guide/crop/:slug"
+  rule "/guide/rule/:id"
+
+shape Time
+  epochAtZero: number
+  utcOffset: number
+
+shape Reply
+  ok: bool
+  error: string
+
+shape Cue
+  key: string
+  state: string
+  title: string
+  detail: string
+  taskId: string
+  visible: bool
+
+shape Task
+  id: string
+  title: string
+  subtitle: string
+  dueLabel: string
+  status: string
+
+shape Week
+  subtitle: string
+  tempLabel: string
+  tempHint: string
+  canLog: bool
+  cues: Cue[]
+  today: Task[]
+  upcoming: Task[]
+
+shape Packet
+  id: string
+  cropSlug: string
+  cropName: string
+  title: string
+  subtitle: string
+  status: string
+  statusLabel: string
+  quantity: number
+  variety: string
+  notes: string
+
+shape Tray
+  id: string
+  name: string
+  cropSlug: string
+  cropName: string
+  location: string
+  locationLabel: string
+  status: string
+  statusLabel: string
+  cellCount: number
+  sproutedCount: number
+  plantedLabel: string
+  notes: string
+
+shape Crop
+  slug: string
+  name: string
+  kind: string
+  seasons: string[]
+  seasonLabel: string
+  startSeeds: string
+  plantOut: string
+  startWhere: string
+  soilTemp: string
+  tip: string
+
+shape CheckItem
+  key: string
+  title: string
+  done: bool
+  sort: number
+
+shape Rule
+  id: string
+  title: string
+  detail: string
+
+shape Month
+  lead: string
+  title: string
+  detail: string
+
+shape Guide
+  site: string
+  checklist: CheckItem[]
+  rules: Rule[]
+  crops: Crop[]
+  months: Month[]
+
+shape Snapshot
+  week: Week
+  packets: Packet[]
+  trays: Tray[]
+  guide: Guide
+
+fn amount(s: string): number = match parseNumber(s) { case some(n) => n, case none => -1 }
+fn whole(s: string): bool = amount(s) >= 0 and amount(s) == round(amount(s))
+fn inSeason(seasons: string[], season: string): bool = season == "all" or seasons.includes(season)
+fn hit(title: string, subtitle: string, q: string): bool = q.trim() == "" or title.toLowerCase().includes(q.trim().toLowerCase()) or subtitle.toLowerCase().includes(q.trim().toLowerCase())
+fn packetTitle(items: Packet[], id: string): string = match first(items.filter(p => p.id == id)) { case some(p) => p.title, case none => "" }
+fn trayTitle(items: Tray[], id: string): string = match first(items.filter(t => t.id == id)) { case some(t) => t.name, case none => "" }
+fn cropTitle(items: Crop[], slug: string): string = match first(items.filter(c => c.slug == slug)) { case some(c) => c.name, case none => "" }
+fn ruleTitle(items: Rule[], id: string): string = match first(items.filter(r => r.id == id)) { case some(r) => r.title, case none => "" }
+
+component Garden
+  state tick = 0
+  state query = ""
+  state season = "all"
+  state refusal = ""
+  state aimed = ""
+  state taskTitle = ""
+  state tempText = "70"
+  state packetId = ""
+  state packetCrop = "tomato"
+  state packetVariety = ""
+  state packetQty = "1"
+  state packetStatus = "in_stock"
+  state packetNotes = ""
+  state trayId = ""
+  state trayName = ""
+  state trayCrop = "tomato"
+  state trayLocation = "indoor"
+  state trayStatus = "sown"
+  state trayCells = "6"
+  state traySprouted = "0"
+  state trayNotes = ""
+  resource time = exactTime() as shape Time
+  resource garden = loadGarden(time.epochAtZero + tick) as shape Snapshot else blank()
+  mutation cueSaved as shape Reply refreshes garden
+  mutation taskSaved as shape Reply refreshes garden
+  mutation added as shape Reply refreshes garden then afterTask
+  mutation tempSaved as shape Reply refreshes garden then afterTemp
+  mutation packetSaved as shape Reply refreshes garden then afterPacket
+  mutation packetRemoved as shape Reply refreshes garden then afterPacketGone
+  mutation traySaved as shape Reply refreshes garden then afterTray
+  mutation trayRemoved as shape Reply refreshes garden then afterTrayGone
+  mutation checkSaved as shape Reply refreshes garden
+  derive shownPackets = garden.packets.filter(p => hit(p.title, p.subtitle, query))
+  derive shownTrays = garden.trays.filter(t => hit(t.name, t.cropName, query))
+  derive shownCrops = garden.guide.crops.filter(c => inSeason(c.seasons, season))
+  derive packetError = match packetSaved { case some(r) => r.error, case none => "" }
+  derive trayError = match traySaved { case some(r) => r.error, case none => "" }
+  derive taskError = match added { case some(r) => r.error, case none => "" }
+  derive tempError = match tempSaved { case some(r) => r.error, case none => "" }
+  derive packetHint = pending(packetSaved) ? "Saving…" : packetCrop == "" ? "Choose a crop." : not whole(packetQty) ? "Enter a whole quantity." : ""
+  derive trayHint = pending(traySaved) ? "Saving…" : trayName.trim() == "" ? "Name the tray." : not whole(trayCells) or amount(trayCells) < 1 ? "Enter how many cells." : not whole(traySprouted) ? "Enter how many sprouted." : ""
+  derive taskHint = pending(added) ? "Saving…" : taskTitle.trim() == "" ? "Enter a task." : ""
+  derive tempEntryHint = pending(tempSaved) ? "Saving…" : amount(tempText) < 20 or amount(tempText) > 130 ? "Enter the tray temperature in °F." : ""
+  derive removePacketError = match packetRemoved { case some(r) => r.error, case none => "" }
+  derive removeTrayError = match trayRemoved { case some(r) => r.error, case none => "" }
+
+  task clock mount
+    every(60000, advance)
+  action advance
+    tick = performanceNow()
+  action reload
+    refresh garden
+  action pick(name: string)
+    nav = select(nav, name)
+  action back
+    nav = back(nav)
+  action follow(url: string)
+    let shown = top(nav)
+    if shown.name == "packet" and url.startsWith("/inventory/packet/")
+      nav = replace(nav, url)
+    else if shown.name == "tray" and url.startsWith("/inventory/tray/")
+      nav = replace(nav, url)
+    else if shown.name == "crop" and url.startsWith("/guide/crop/")
+      nav = replace(nav, url)
+    else if shown.name == "rule" and url.startsWith("/guide/rule/")
+      nav = replace(nav, url)
+    else
+      nav = go(nav, url)
+  action search(value: string)
+    query = value
+  action chooseSeason(value: string)
+    season = value
+  action toggleCue(key: string, done: bool)
+    let at = time.epochAtZero + performanceNow()
+    send cueSaved = setCue(key, done, at)
+    if done
+      haptic("success")
+  action setTask(id: string, done: bool)
+    let at = time.epochAtZero + performanceNow()
+    send taskSaved = setStatus(id, done ? "done" : "open", at)
+    if done
+      haptic("success")
+  action skipTask(id: string)
+    let at = time.epochAtZero + performanceNow()
+    send taskSaved = setStatus(id, "skipped", at)
+  action toggleCheck(key: string, done: bool)
+    send checkSaved = setCheck(key, done)
+  action openAddTask
+    taskTitle = ""
+    refusal = ""
+    nav = push(nav, "/task/new")
+  action openTemp
+    tempText = "70"
+    refusal = ""
+    nav = push(nav, "/temp")
+  action editTaskTitle(value: string)
+    taskTitle = value
+  action editTemp(value: string)
+    tempText = value
+  action submitTask
+    if taskHint == "" and not pending(added)
+      send added = addTask(taskTitle.trim(), time.epochAtZero + performanceNow())
+  action afterTask
+    refusal = taskError
+    if taskError == "" and top(nav).name == "addTask"
+      nav = back(nav)
+  action submitTemp
+    if tempEntryHint == "" and not pending(tempSaved)
+      send tempSaved = logTemp(round(amount(tempText)), time.epochAtZero + performanceNow())
+  action afterTemp
+    refusal = tempError
+    if tempError == "" and top(nav).name == "logTemp"
+      nav = back(nav)
+  action openAddPacket
+    packetId = ""
+    packetCrop = "tomato"
+    packetVariety = ""
+    packetQty = "1"
+    packetStatus = "in_stock"
+    packetNotes = ""
+    refusal = ""
+    nav = push(nav, "/inventory/add-packet")
+  action openEditPacket(id: string)
+    let item = first(garden.packets.filter(p => p.id == id))
+    match item
+      case some(p)
+        packetId = p.id
+        packetCrop = p.cropSlug
+        packetVariety = p.variety
+        packetQty = `${p.quantity}`
+        packetStatus = p.status
+        packetNotes = p.notes
+        refusal = ""
+        nav = push(nav, path("editPacket", p.id))
+      case none
+        aimed = id
+  action editPacketCrop(value: string)
+    packetCrop = value
+  action editPacketVariety(value: string)
+    packetVariety = value
+  action editPacketQty(value: string)
+    packetQty = value
+  action editPacketStatus(value: string)
+    packetStatus = value
+  action editPacketNotes(value: string)
+    packetNotes = value
+  action submitPacket
+    if packetHint == "" and not pending(packetSaved)
+      send packetSaved = savePacket(packetId, packetCrop, packetVariety.trim(), round(amount(packetQty)), packetStatus, packetNotes.trim())
+  action afterPacket
+    refusal = packetError
+    if packetError == "" and (top(nav).name == "addPacket" or top(nav).name == "editPacket")
+      nav = back(nav)
+  action deletePacket(id: string)
+    aimed = id
+    send packetRemoved = removePacket(id)
+  action afterPacketGone
+    if removePacketError == "" and top(nav).name == "packet" and top(nav).params.id == aimed
+      nav = back(nav)
+  action askRemovePacket(id: string)
+    aimed = id
+    showModal("remove-packet")
+  action openAddTray
+    trayId = ""
+    trayName = ""
+    trayCrop = "tomato"
+    trayLocation = "indoor"
+    trayStatus = "sown"
+    trayCells = "6"
+    traySprouted = "0"
+    trayNotes = ""
+    refusal = ""
+    nav = push(nav, "/inventory/add-tray")
+  action openEditTray(id: string)
+    let item = first(garden.trays.filter(t => t.id == id))
+    match item
+      case some(t)
+        trayId = t.id
+        trayName = t.name
+        trayCrop = t.cropSlug
+        trayLocation = t.location
+        trayStatus = t.status
+        trayCells = `${t.cellCount}`
+        traySprouted = `${t.sproutedCount}`
+        trayNotes = t.notes
+        refusal = ""
+        nav = push(nav, path("editTray", t.id))
+      case none
+        aimed = id
+  action editTrayName(value: string)
+    trayName = value
+  action editTrayCrop(value: string)
+    trayCrop = value
+  action editTrayLocation(value: string)
+    trayLocation = value
+  action editTrayStatus(value: string)
+    trayStatus = value
+  action editTrayCells(value: string)
+    trayCells = value
+  action editTraySprouted(value: string)
+    traySprouted = value
+  action editTrayNotes(value: string)
+    trayNotes = value
+  action submitTray
+    if trayHint == "" and not pending(traySaved)
+      let at = time.epochAtZero + performanceNow()
+      send traySaved = saveTray(trayId, trayName.trim(), trayCrop, trayLocation, trayStatus, round(amount(trayCells)), round(amount(traySprouted)), trayNotes.trim(), at)
+  action afterTray
+    refusal = trayError
+    if trayError == "" and (top(nav).name == "addTray" or top(nav).name == "editTray")
+      nav = back(nav)
+  action deleteTray(id: string)
+    aimed = id
+    send trayRemoved = removeTray(id)
+  action afterTrayGone
+    if removeTrayError == "" and top(nav).name == "tray" and top(nav).params.id == aimed
+      nav = back(nav)
+  action askRemoveTray(id: string)
+    aimed = id
+    showModal("remove-tray")
+
+  view
+    main navigationKey=`${top(nav).id}` navigationBack="back" navigate=follow testId="app" width="100%" height="100%"
+      display="flex" flex-direction="column"
+      column flex=1 min-height=0 position="relative"
+        for t in nav.tabs key=t.name
+          column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
+            for e in t.stack key=e.id
+              if e.name == "week" or e.name == "inventory" or e.name == "guide"
+                column navigationKey=`${e.id}` navigationSplit="split" navigationScroll=`list-${e.id}` position="absolute" inset=0
+                  display="flex" flex-direction="column"
+                  header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+                    column flex=1 min-width=0
+                      text (e.name == "week" ? "This Week" : e.name == "inventory" ? "Seeds & Trays" : "Guide") role="heading" aria-level=1 testId=(e.name == "week" ? "week-title" : e.name)
+                      if e.name == "week"
+                        text garden.week.subtitle font="-exact-subheadline" color="-exact-secondary-label" testId="week-range"
+                    if e.name == "week"
+                      button press=openAddTask aria-label="Add task" testId="add-task"
+                        image "symbol:add"
+                    if e.name == "inventory"
+                      button popovertarget="add-menu" aria-label="Add" testId="add-inventory"
+                        image "symbol:add"
+                    if e.name == "inventory"
+                      input type="search" value=query input=search placeholder="Search" aria-label="Search packets and trays" testId="search" width="100%"
+                  if failed(garden)
+                    EmptyState(symbol="symbol:alert", title="Can't reach the garden", message="Check the connection and try again.")
+                    button press=reload testId="retry"
+                      text "Try Again"
+                  else if e.name == "week"
+                    WeekList(garden=garden, toggleCue=toggleCue, setTask=setTask, skipTask=skipTask, openTemp=openTemp)
+                  else if e.name == "inventory"
+                    InventoryList(packets=shownPackets, trays=shownTrays, query=query, pending=pending(garden), deletePacket=deletePacket, deleteTray=deleteTray, openAddPacket=openAddPacket)
+                  else
+                    GuideList(guide=garden.guide, crops=shownCrops, season=season, chooseSeason=chooseSeason, toggleCheck=toggleCheck, pending=pending(garden))
+              if e.name == "packet" or e.name == "tray" or e.name == "crop" or e.name == "rule"
+                column navigationKey=`${e.id}` navigationScroll=`detail-${e.id}` position="absolute" inset=0
+                  display="flex" flex-direction="column"
+                  Detail(e=e, garden=garden, back=back, openEditPacket=openEditPacket, openEditTray=openEditTray, askRemovePacket=askRemovePacket, askRemoveTray=askRemoveTray)
+              if e.name == "addTask" or e.name == "logTemp"
+                column navigationKey=`${e.id}` navigationPresentation="modal" position="absolute" inset=0
+                  display="flex" flex-direction="column"
+                  header display="flex" align-items="center" justify-content="space-between" padding="8px 16px"
+                    button press=back aria-label="Cancel" testId=(e.name == "addTask" ? "task-cancel" : "temp-cancel")
+                      image "symbol:close"
+                    text (e.name == "addTask" ? "New task" : "Tray temp") role="heading"
+                    button press=(e.name == "addTask" ? submitTask : submitTemp) buttonStyle="bordered-prominent" aria-label="Save"
+                      testId=(e.name == "addTask" ? "task-save" : "temp-save")
+                      disabled=(e.name == "addTask" ? taskHint != "" : tempEntryHint != "")
+                      image "symbol:checkmark"
+                  if e.name == "addTask"
+                    TaskForm(title=taskTitle, hint=taskHint, error=refusal, edit=editTaskTitle, save=submitTask)
+                  else
+                    TempForm(value=tempText, hint=tempEntryHint, error=refusal, edit=editTemp, save=submitTemp)
+              if e.name == "addPacket" or e.name == "editPacket"
+                column navigationKey=`${e.id}` navigationPresentation="modal" position="absolute" inset=0
+                  display="flex" flex-direction="column"
+                  header display="flex" align-items="center" justify-content="space-between" padding="8px 16px"
+                    button press=back aria-label="Cancel" testId="packet-cancel"
+                      image "symbol:close"
+                    text (e.name == "addPacket" ? "Add packet" : "Edit packet") role="heading"
+                    button press=submitPacket buttonStyle="bordered-prominent" aria-label="Save" testId="packet-save" disabled=(packetHint != "")
+                      image "symbol:checkmark"
+                  PacketForm(crops=garden.guide.crops, crop=packetCrop, variety=packetVariety, qty=packetQty, status=packetStatus, notes=packetNotes, hint=packetHint, error=refusal, editCrop=editPacketCrop, editVariety=editPacketVariety, editQty=editPacketQty, editStatus=editPacketStatus, editNotes=editPacketNotes, save=submitPacket)
+              if e.name == "addTray" or e.name == "editTray"
+                column navigationKey=`${e.id}` navigationPresentation="modal" position="absolute" inset=0
+                  display="flex" flex-direction="column"
+                  header display="flex" align-items="center" justify-content="space-between" padding="8px 16px"
+                    button press=back aria-label="Cancel" testId="tray-cancel"
+                      image "symbol:close"
+                    text (e.name == "addTray" ? "Add tray" : "Edit tray") role="heading"
+                    button press=submitTray buttonStyle="bordered-prominent" aria-label="Save" testId="tray-save" disabled=(trayHint != "")
+                      image "symbol:checkmark"
+                  TrayForm(crops=garden.guide.crops, name=trayName, crop=trayCrop, location=trayLocation, status=trayStatus, cells=trayCells, sprouted=traySprouted, notes=trayNotes, hint=trayHint, error=refusal, editName=editTrayName, editCrop=editTrayCrop, editLocation=editTrayLocation, editStatus=editTrayStatus, editCells=editTrayCells, editSprouted=editTraySprouted, editNotes=editTrayNotes, save=submitTray)
+      row role="tablist" testId="tabs"
+        button role="tab" aria-controls="panel-week" aria-selected=(nav.tab == "week") press=pick("week") testId="tab-week" flex=1
+          image "symbol:calendar"
+          text "This Week"
+        button role="tab" aria-controls="panel-inventory" aria-selected=(nav.tab == "inventory") press=pick("inventory") testId="tab-inventory" flex=1
+          image "symbol:document"
+          text "Seeds & Trays"
+        button role="tab" aria-controls="panel-guide" aria-selected=(nav.tab == "guide") press=pick("guide") testId="tab-guide" flex=1
+          image "symbol:bookmark"
+          text "Guide"
+      column id="add-menu" popover="auto" role="menu"
+        button press=openAddPacket popovertarget="add-menu" popovertargetaction="hide" testId="choose-packet"
+          text "Add packet"
+        button press=openAddTray popovertarget="add-menu" popovertargetaction="hide" testId="choose-tray"
+          text "Add tray"
+      dialog id="remove-packet" role="alertdialog" aria-label="Delete this packet?"
+        text "This packet leaves the list."
+        button press=deletePacket(aimed) destructive=true commandfor="remove-packet" command="close" testId="remove-packet-confirm"
+          text "Delete"
+        button commandfor="remove-packet" command="close" testId="remove-packet-cancel"
+          text "Cancel"
+      dialog id="remove-tray" role="alertdialog" aria-label="Delete this tray?"
+        text "This tray leaves the list."
+        button press=deleteTray(aimed) destructive=true commandfor="remove-tray" command="close" testId="remove-tray-confirm"
+          text "Delete"
+        button commandfor="remove-tray" command="close" testId="remove-tray-cancel"
+          text "Cancel"
+
+component WeekList
+  props
+    garden: Snapshot
+    toggleCue: action
+    setTask: action
+    skipTask: action
+    openTemp: action
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column"
+      list id="week-list" appearance="auto" listStyle="inset-grouped" flex=1 min-height=0
+        section
+          header
+            text "Greenhouse"
+          for cue in garden.week.cues.filter(c => c.visible) key=cue.key
+            row
+              input type="checkbox" checked=(cue.state == "done") change=toggleCue(cue.key) aria-label=cue.title testId=`cue-${cue.key}`
+              column flex=1 min-width=0
+                text cue.title
+                text cue.detail font="-exact-subheadline" color="-exact-secondary-label"
+          if garden.week.canLog
+            button press=openTemp testId="log-temp"
+              text "Log tray temp"
+          else
+            row
+              column flex=1 min-width=0
+                text garden.week.tempLabel testId="temp-label"
+                if garden.week.tempHint != ""
+                  text garden.week.tempHint font="-exact-subheadline" color="-exact-secondary-label" testId="temp-hint"
+        if garden.week.today.length > 0
+          TaskSection(title="Today", tasks=garden.week.today, setTask=setTask, skipTask=skipTask)
+        if garden.week.upcoming.length > 0
+          TaskSection(title="Upcoming", tasks=garden.week.upcoming, setTask=setTask, skipTask=skipTask)
+      if garden.week.today.length == 0 and garden.week.upcoming.length == 0
+        EmptyState(symbol="symbol:calendar", title="Nothing this week", message="Nothing this week — check the Guide for what to sow.")
+
+component TaskSection
+  props
+    title: string
+    tasks: Task[]
+    setTask: action
+    skipTask: action
+  view
+    section
+      header
+        text title
+      for task in tasks key=task.id
+        row testId=`task-${task.id}`
+          input type="checkbox" checked=(task.status == "done") change=setTask(task.id) aria-label=task.title testId=`done-${task.id}`
+          column flex=1 min-width=0
+            text task.title
+            if task.subtitle != ""
+              text task.subtitle font="-exact-subheadline" color="-exact-secondary-label"
+            text task.dueLabel font="-exact-footnote" color="-exact-secondary-label"
+            if task.status == "skipped"
+              text "Skipped" font="-exact-footnote" color="-exact-secondary-label"
+          if task.status == "open"
+            button press=skipTask(task.id) aria-label=`Skip ${task.title}` testId=`skip-${task.id}`
+              text "Skip"
+
+component InventoryList
+  props
+    packets: Packet[]
+    trays: Tray[]
+    query: string
+    pending: bool
+    deletePacket: action
+    deleteTray: action
+    openAddPacket: action
+  view
+    if packets.length == 0 and trays.length == 0 and query.trim() == "" and not pending
+      EmptyState(symbol="symbol:document", title="No packets or trays", message="Add a packet when you buy seed, or a tray when you sow.")
+      button press=openAddPacket testId="empty-add"
+        text "Add packet"
+    else if packets.length == 0 and trays.length == 0 and not pending
+      EmptyState(symbol="symbol:search", title=`No results for “${query.trim()}”`, message="Try a crop or a variety.")
+    else
+      list id="inventory-list" appearance="auto" listStyle="inset-grouped" flex=1 min-height=0
+        if packets.length > 0
+          section
+            header
+              text "Packets"
+            for p in packets key=p.id
+              link href=path("packet", p.id) delete=deletePacket(p.id) testId=`packet-${p.id}`
+                column flex=1 min-width=0
+                  text p.title
+                  text p.subtitle font="-exact-subheadline" color="-exact-secondary-label"
+                Badge(label=p.statusLabel, tint=none)
+                image "symbol:forward-chevron"
+        if trays.length > 0
+          section
+            header
+              text "Active trays"
+            for t in trays key=t.id
+              link href=path("tray", t.id) delete=deleteTray(t.id) testId=`tray-${t.id}`
+                column flex=1 min-width=0
+                  text t.name
+                  text t.cropName font="-exact-subheadline" color="-exact-secondary-label"
+                Badge(label=t.statusLabel, tint=none)
+                image "symbol:forward-chevron"
+
+component GuideList
+  props
+    guide: Guide
+    crops: Crop[]
+    season: string
+    chooseSeason: action
+    toggleCheck: action
+    pending: bool
+  view
+    list id="guide-list" appearance="auto" listStyle="inset-grouped" flex=1 min-height=0
+      section
+        header
+          text "This garden"
+        row
+          text guide.site
+      section
+        header
+          text "Setup"
+        for item in guide.checklist key=item.key
+          row
+            input type="checkbox" checked=item.done change=toggleCheck(item.key) aria-label=item.title testId=`check-${item.key}`
+            text item.title flex=1
+        footer
+          text "Nothing was bought as of Nov 26, 2026."
+      section
+        header
+          text "Keep the pop-up from cooking seedlings"
+        for rule in guide.rules key=rule.id
+          link href=path("rule", rule.id) testId=`rule-${rule.id}`
+            text rule.title flex=1
+            image "symbol:forward-chevron"
+      section
+        header
+          text "Crops"
+        row
+          text "Season"
+          select value=season change=chooseSeason aria-label="Season" testId="season"
+            option value="all"
+              text "All"
+            option value="earlySpring"
+              text "Winter–early spring"
+            option value="spring"
+              text "Spring"
+            option value="fall"
+              text "Late summer–fall"
+        if crops.length == 0 and not pending
+          row
+            text "No crops in that season."
+        for crop in crops key=crop.slug
+          link href=path("crop", crop.slug) testId=`crop-${crop.slug}`
+            column flex=1 min-width=0
+              text crop.name
+              text crop.seasonLabel font="-exact-subheadline" color="-exact-secondary-label"
+            image "symbol:forward-chevron"
+      section
+        header
+          text "Month by month"
+        for month in guide.months key=month.lead
+          row
+            column flex=1 min-width=0 gap=4 padding-top=8 padding-bottom=8
+              text month.lead font="-exact-subheadline" color="-exact-secondary-label"
+              text month.title
+              text month.detail font="-exact-footnote" color="-exact-secondary-label"
+
+component Detail
+  props
+    e: { name: string, params: { id: string, slug: string } }
+    garden: Snapshot
+    back: action
+    openEditPacket: action
+    openEditTray: action
+    askRemovePacket: action
+    askRemoveTray: action
+  view
+    header display="flex" align-items="center" padding="8px 16px"
+      text (e.name == "packet" ? packetTitle(garden.packets, e.params.id) : e.name == "tray" ? trayTitle(garden.trays, e.params.id) : e.name == "crop" ? cropTitle(garden.guide.crops, e.params.slug) : ruleTitle(garden.guide.rules, e.params.id)) role="heading" aria-level=2 testId=(e.name == "packet" ? "packet-title" : e.name == "tray" ? "tray-title" : e.name == "crop" ? "crop-title" : "rule-title") flex=1
+    if e.name == "packet" and garden.packets.filter(p => p.id == e.params.id).length == 0
+      EmptyState(symbol="symbol:alert", title="No such packet", message="It may have been deleted.")
+      button press=back buttonStyle="filled" testId="missing-back"
+        text "Back"
+    if e.name == "tray" and garden.trays.filter(t => t.id == e.params.id).length == 0
+      EmptyState(symbol="symbol:alert", title="No such tray", message="It may have been deleted.")
+      button press=back buttonStyle="filled" testId="missing-back"
+        text "Back"
+    list appearance="auto" listStyle="inset-grouped" flex=1 min-height=0
+      for p in garden.packets.filter(p => e.name == "packet" and p.id == e.params.id) key=p.id
+        section
+          row
+            text "Crop"
+            text p.cropName
+          row
+            text "Variety"
+            text (p.variety == "" ? "—" : p.variety)
+          row
+            text "Quantity"
+            text `${p.quantity}`
+          row
+            text "Status"
+            Badge(label=p.statusLabel, tint=none)
+          row
+            text (p.notes == "" ? "No notes." : p.notes) flex=1
+          button press=openEditPacket(p.id) testId="edit-packet"
+            text "Edit"
+          button press=askRemovePacket(p.id) destructive=true testId="delete-packet"
+            text "Delete packet"
+      for t in garden.trays.filter(t => e.name == "tray" and t.id == e.params.id) key=t.id
+        section
+          row
+            text "Crop"
+            text t.cropName
+          row
+            text "Where"
+            text t.locationLabel
+          row
+            text "Planted"
+            text t.plantedLabel
+          row
+            text "Cells"
+            text `${t.cellCount}`
+          row
+            text "Sprouted"
+            text `${t.sproutedCount}`
+          row
+            text "Status"
+            Badge(label=t.statusLabel, tint=none)
+          row
+            text (t.notes == "" ? "No notes." : t.notes) flex=1
+          button press=openEditTray(t.id) testId="edit-tray"
+            text "Edit"
+          button press=askRemoveTray(t.id) destructive=true testId="delete-tray"
+            text "Delete tray"
+      for c in garden.guide.crops.filter(c => e.name == "crop" and c.slug == e.params.slug) key=c.slug
+        section
+          row
+            text "Start seeds"
+            text c.startSeeds
+          row
+            text "Plant out"
+            text c.plantOut
+          row
+            text "Where"
+            text c.startWhere
+          row
+            text "Soil temp"
+            text c.soilTemp
+          row
+            text c.tip flex=1 testId="crop-tip"
+      for r in garden.guide.rules.filter(r => e.name == "rule" and r.id == e.params.id) key=r.id
+        section
+          row
+            text r.detail flex=1 testId="rule-detail"
+
+component TaskForm
+  props
+    title: string
+    hint: string
+    error: string
+    edit: action
+    save: action
+  view
+    list appearance="auto" listStyle="inset-grouped" flex=1 min-height=0
+      section
+        row
+          column flex=1 min-width=0 gap=4
+            input value=title input=edit submit=save placeholder="What needs doing" aria-label="Task" autofocus=true testId="task-title" flex=1
+            if error != ""
+              text error font="-exact-footnote" color="-exact-system-red" testId="task-error"
+        footer
+          text hint
+
+component TempForm
+  props
+    value: string
+    hint: string
+    error: string
+    edit: action
+    save: action
+  view
+    list appearance="auto" listStyle="inset-grouped" flex=1 min-height=0
+      section
+        row
+          text "°F"
+          input type="number" value=value input=edit min=32 max=120 step=1 aria-label="Tray temperature" testId="temp-value" flex=1
+        if error != ""
+          row
+            text error font="-exact-footnote" color="-exact-system-red"
+        footer
+          text hint
+
+component PacketForm
+  props
+    crops: Crop[]
+    crop: string
+    variety: string
+    qty: string
+    status: string
+    notes: string
+    hint: string
+    error: string
+    editCrop: action
+    editVariety: action
+    editQty: action
+    editStatus: action
+    editNotes: action
+    save: action
+  view
+    list appearance="auto" listStyle="inset-grouped" flex=1 min-height=0
+      section
+        row
+          text "Crop"
+          select value=crop change=editCrop aria-label="Crop" testId="packet-crop"
+            for item in crops key=item.slug
+              option value=item.slug
+                text item.name
+        row
+          column flex=1 min-width=0 gap=4
+            input value=variety input=editVariety submit=save placeholder="Variety" aria-label="Variety" testId="packet-variety" flex=1
+            if error != ""
+              text error font="-exact-footnote" color="-exact-system-red" testId="packet-error"
+        row
+          text "Quantity"
+          input type="number" value=qty input=editQty min=0 step=1 aria-label="Quantity" testId="packet-qty"
+        row
+          text "Status"
+          select value=status change=editStatus aria-label="Status" testId="packet-status"
+            option value="in_stock"
+              text "In stock"
+            option value="low"
+              text "Low"
+            option value="empty"
+              text "Empty"
+            option value="used"
+              text "Used"
+        footer
+          text hint
+      section
+        header
+          text "Notes"
+        row
+          textarea value=notes input=editNotes placeholder="Optional" aria-label="Notes" rows=3 testId="packet-notes" flex=1
+
+component TrayForm
+  props
+    crops: Crop[]
+    name: string
+    crop: string
+    location: string
+    status: string
+    cells: string
+    sprouted: string
+    notes: string
+    hint: string
+    error: string
+    editName: action
+    editCrop: action
+    editLocation: action
+    editStatus: action
+    editCells: action
+    editSprouted: action
+    editNotes: action
+    save: action
+  view
+    list appearance="auto" listStyle="inset-grouped" flex=1 min-height=0
+      section
+        row
+          input value=name input=editName submit=save placeholder="Name" aria-label="Tray name" testId="tray-name" flex=1
+        row
+          text "Crop"
+          select value=crop change=editCrop aria-label="Crop" testId="tray-crop"
+            for item in crops key=item.slug
+              option value=item.slug
+                text item.name
+        row
+          text "Where"
+          select value=location change=editLocation aria-label="Where" testId="tray-location"
+            option value="indoor"
+              text "Indoors"
+            option value="greenhouse"
+              text "Pop-up"
+            option value="outdoor"
+              text "Outside"
+        row
+          text "Status"
+          select value=status change=editStatus aria-label="Status" testId="tray-status"
+            option value="sown"
+              text "Sown"
+            option value="germinating"
+              text "Germinating"
+            option value="hardening"
+              text "Hardening"
+            option value="ready"
+              text "Ready"
+            option value="transplanted"
+              text "Transplanted"
+            option value="failed"
+              text "Failed"
+        row
+          text "Cells"
+          input type="number" value=cells input=editCells min=1 step=1 aria-label="Cells" testId="tray-cells"
+        row
+          text "Sprouted"
+          input type="number" value=sprouted input=editSprouted min=0 step=1 aria-label="Sprouted" testId="tray-sprouted"
+        footer
+          text hint
+      section
+        header
+          text "Notes"
+        row
+          textarea value=notes input=editNotes placeholder="Optional" aria-label="Notes" rows=3 flex=1
+        if error != ""
+          row
+            text error font="-exact-footnote" color="-exact-system-red" testId="tray-error"

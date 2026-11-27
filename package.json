@@ -1,0 +1,19 @@
+{
+  "name": "shelbys-garden",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p convex --noEmit && tsc -p apps/garden --noEmit"
+  },
+  "dependencies": {
+    "convex": "^1.51.0"
+  },
+  "devDependencies": {
+    "@edge-runtime/vm": "^5.0.0",
+    "@types/node": "^26.6.11",
+    "convex-test": "^0.0.75",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
