@@ -293,15 +293,13 @@ type T21 = { "site": T3; "checklist": T17; "rules": T18; "crops": T19; "months":
 type T22 = T10[];
 type T23 = T11[];
 type T24 = { "week": T9; "packets": T22; "trays": T23; "guide": T21; };
-type T25 = { "accessibilityTextSize": T2; };
-type T26 = { "prefersContrast": T3; };
-type T27 = { "id": T3; "slug": T3; };
-type T28 = { "id": T0; "name": T3; "url": T3; "tab": T3; "params": T27; "fragment": T3; };
+type T25 = { "id": T3; "slug": T3; };
+type T26 = { "id": T0; "name": T3; "url": T3; "tab": T3; "params": T25; "fragment": T3; };
+type T27 = T26[];
+type T28 = { "name": T3; "stack": T27; };
 type T29 = T28[];
-type T30 = { "name": T3; "stack": T29; };
-type T31 = T30[];
-type T32 = { "tab": T3; "tabs": T31; "next": T0; };
-type T33 = T4 | null;
+type T30 = { "tab": T3; "tabs": T29; "next": T0; };
+type T31 = T4 | null;
 
 /** Sources called by compiled mutation sends. */
 export type MutationSource = "addTask" | "logTemp" | "removePacket" | "removeTray" | "savePacket" | "saveTray" | "setCheck" | "setCue" | "setStatus";
@@ -388,6 +386,8 @@ export type Overlay = <S extends Source>(source: S, args: Args<S>, answer: Resul
 export type TypeScriptSource = Source;
 export type TypeScriptSources = Pick<Sources, TypeScriptSource>;
 export type TypeScriptAnswer = <S extends TypeScriptSource>(source: S, args: Args<S>, store: Store, storage: Storage, native?: NativeModule | null) => Result<S> | Promise<Result<S>>;
+/** A colour token of the app's design, by its name (LLP 1121 D12). */
+export type ColorToken = "surface.canvas" | "surface.header" | "surface.sage" | "surface.card" | "surface.badge" | "surface.amber" | "surface.terra" | "line.sage" | "ink.forest" | "text.muted" | "ink.amber" | "ink.terra" | "ink.on-brand";
 /** An image, by the URL or asset an `image` node's `src` takes (LLP 1056 D9). */
 export type ImageHandle = string;
 /** The 2D context a surface draws with (LLP 1056 §3, stages 1 and 2). */
