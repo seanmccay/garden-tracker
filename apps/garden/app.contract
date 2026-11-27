@@ -1,4 +1,4 @@
-// Shelby's Garden: three tabs. app.ts answers from Convex, or from the demo when CONVEX_URL is empty.
+// Shelby's Garden: three tabs. app.ts answers from Convex, or from the demo when CONVEX_URL is empty or Exact's test driver is running.
 routes nav
   tab week "/"
   addTask "/task/new"
