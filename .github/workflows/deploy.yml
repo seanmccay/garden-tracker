@@ -1,0 +1,111 @@
+# Production web deploy. Vercel git auto-build is off (vercel.json): this job
+# builds the Exact site, then publishes apps/garden/dist. Convex deploy runs
+# only when CONVEX_DEPLOY_KEY is set.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+env:
+  VERCEL_ORG_ID: team_73WJuuewjjXXn8mtFqziNV6W
+  VERCEL_PROJECT_ID: prj_VXDtsHDRwAM0OTVw7dRobGxQwACL
+  EXACT: ${{ github.workspace }}/exact
+  # GitHub does not allow secrets in `if:`, so the Convex step reads this.
+  CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout seanmccay/shelbys-garden
+        uses: actions/checkout@v4
+        with:
+          repository: seanmccay/shelbys-garden
+          ref: ${{ github.sha }}
+
+      - name: Checkout expo/exact
+        uses: actions/checkout@v4
+        with:
+          repository: expo/exact
+          path: exact
+          fetch-depth: 1
+
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.99.1
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: exact
+          cache-on-failure: true
+
+      - name: Cache Bun dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.bun/install/cache
+            exact/node_modules
+            node_modules
+            apps/garden/node_modules
+          key: bun-v1-${{ hashFiles('exact/bun.lock', 'bun.lock', 'apps/garden/bun.lock') }}
+          restore-keys: bun-v1-
+
+      - name: Install Exact dependencies
+        working-directory: exact
+        run: bun install --frozen-lockfile
+
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install garden app dependencies
+        working-directory: apps/garden
+        run: bun install --frozen-lockfile
+
+      - name: Fetch Exact crates
+        working-directory: exact
+        run: cargo fetch --locked
+
+      - name: Build the web app
+        working-directory: apps/garden
+        run: bun exact.mjs web-build --out dist
+
+      - name: Package the static site
+        run: |
+          mkdir -p .vercel/output/static
+          printf '%s\n' "{\"orgId\":\"${VERCEL_ORG_ID}\",\"projectId\":\"${VERCEL_PROJECT_ID}\"}" > .vercel/project.json
+          cp -a apps/garden/dist/. .vercel/output/static/
+          # Filesystem first, then shell.html for client routes. Matches vercel.json
+          # and does not replace a file that the build emitted.
+          cat > .vercel/output/config.json << 'EOF'
+          {
+            "version": 3,
+            "routes": [
+              { "handle": "filesystem" },
+              { "src": "/(.*)", "dest": "/shell.html" }
+            ]
+          }
+          EOF
+
+      - name: Deploy to Vercel production
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: npx --yes vercel@latest deploy --prebuilt --prod --yes
+
+      - name: Deploy Convex
+        if: env.CONVEX_DEPLOY_KEY != ''
+        run: npx convex deploy --yes
