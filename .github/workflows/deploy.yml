@@ -1,27 +1,35 @@
-# Production web deploy. Vercel git auto-build is off (vercel.json): this job
-# builds the Exact site, then publishes apps/garden/dist. Convex deploy runs
-# only when CONVEX_DEPLOY_KEY is set.
+# Production web deploy, plus a Vercel preview for pull requests.
+# Vercel git auto-build is off (vercel.json): this workflow builds the Exact
+# site. Production keeps https://fine-gnat-433.convex.cloud. Previews swap
+# that compile-time literal for the dev deployment before the build.
 name: Deploy
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+  pull_request:
 
 concurrency:
-  group: production-deploy
-  cancel-in-progress: false
+  group: deploy-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   VERCEL_ORG_ID: team_73WJuuewjjXXn8mtFqziNV6W
   VERCEL_PROJECT_ID: prj_VXDtsHDRwAM0OTVw7dRobGxQwACL
   EXACT: ${{ github.workspace }}/exact
-  # GitHub does not allow secrets in `if:`, so the Convex step reads this.
-  CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+  PROD_CONVEX_ORIGIN: https://fine-gnat-433.convex.cloud
+  DEV_CONVEX_ORIGIN: https://kindhearted-magpie-66.convex.cloud
 
 jobs:
   deploy:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      # GitHub does not allow secrets in `if:`, so the Convex step reads this.
+      CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
     steps:
       - name: Checkout seanmccay/shelbys-garden
         uses: actions/checkout@v4
@@ -84,6 +92,17 @@ jobs:
         working-directory: apps/garden
         run: bun exact.mjs web-build --out dist
 
+      - name: Check the production Convex origin
+        working-directory: apps/garden
+        run: |
+          js=$(ls dist/app-*.js)
+          grep -q "$PROD_CONVEX_ORIGIN" "$js"
+          if grep -q "$DEV_CONVEX_ORIGIN" "$js"; then
+            echo "production bundle contains the dev Convex origin" >&2
+            exit 1
+          fi
+          echo "production bundle uses $PROD_CONVEX_ORIGIN"
+
       - name: Package the static site
         run: |
           mkdir -p .vercel/output/static
@@ -109,3 +128,169 @@ jobs:
       - name: Deploy Convex
         if: env.CONVEX_DEPLOY_KEY != ''
         run: npx convex deploy --yes
+
+  preview:
+    # Fork pull requests do not receive this repo's secrets. Skip the job
+    # instead of failing the deploy.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout seanmccay/shelbys-garden
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Checkout expo/exact
+        uses: actions/checkout@v4
+        with:
+          repository: expo/exact
+          path: exact
+          fetch-depth: 1
+
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.99.1
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: exact
+          cache-on-failure: true
+
+      - name: Cache Bun dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.bun/install/cache
+            exact/node_modules
+            node_modules
+            apps/garden/node_modules
+          key: bun-v1-${{ hashFiles('exact/bun.lock', 'bun.lock', 'apps/garden/bun.lock') }}
+          restore-keys: bun-v1-
+
+      - name: Install Exact dependencies
+        working-directory: exact
+        run: bun install --frozen-lockfile
+
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install garden app dependencies
+        working-directory: apps/garden
+        run: bun install --frozen-lockfile
+
+      - name: Point the preview build at dev Convex
+        run: |
+          for f in apps/garden/backend.ts apps/garden/app.ts; do
+            grep -q "$PROD_CONVEX_ORIGIN" "$f"
+            sed -i "s|$PROD_CONVEX_ORIGIN|$DEV_CONVEX_ORIGIN|g" "$f"
+            grep -q "$DEV_CONVEX_ORIGIN" "$f"
+            if grep -q "$PROD_CONVEX_ORIGIN" "$f"; then
+              echo "production origin still in $f" >&2
+              exit 1
+            fi
+          done
+          echo "preview sources use $DEV_CONVEX_ORIGIN"
+
+      - name: Fetch Exact crates
+        working-directory: exact
+        run: cargo fetch --locked
+
+      - name: Build the web app
+        working-directory: apps/garden
+        run: bun exact.mjs web-build --out dist
+
+      - name: Check the dev Convex origin
+        working-directory: apps/garden
+        run: |
+          js=$(ls dist/app-*.js)
+          grep -q "$DEV_CONVEX_ORIGIN" "$js"
+          if grep -q "$PROD_CONVEX_ORIGIN" "$js"; then
+            echo "preview bundle still contains the production Convex origin" >&2
+            exit 1
+          fi
+          echo "preview bundle uses $DEV_CONVEX_ORIGIN"
+
+      - name: Package the static site
+        run: |
+          mkdir -p .vercel/output/static
+          printf '%s\n' "{\"orgId\":\"${VERCEL_ORG_ID}\",\"projectId\":\"${VERCEL_PROJECT_ID}\"}" > .vercel/project.json
+          cp -a apps/garden/dist/. .vercel/output/static/
+          cat > .vercel/output/config.json << 'EOF'
+          {
+            "version": 3,
+            "routes": [
+              { "handle": "filesystem" },
+              { "src": "/(.*)", "dest": "/shell.html" }
+            ]
+          }
+          EOF
+
+      - name: Deploy the Vercel preview
+        id: preview
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          log=$(mktemp)
+          npx --yes vercel@latest deploy --prebuilt --yes | tee "$log"
+          url=$(grep -Eo 'https://[A-Za-z0-9.-]+\.vercel\.app' "$log" | grep -v '^https://shelbys-garden\.vercel\.app$' | tail -1)
+          if [ -z "$url" ]; then
+            echo "no preview URL in the Vercel output" >&2
+            exit 1
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "preview $url uses $DEV_CONVEX_ORIGIN"
+
+      - name: Comment the preview URL
+        if: success()
+        uses: actions/github-script@v7
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.url }}
+        with:
+          script: |
+            const marker = '<!-- shelbys-garden-preview -->';
+            const url = process.env.PREVIEW_URL;
+            const origin = process.env.DEV_CONVEX_ORIGIN;
+            const body = [
+              marker,
+              '### Garden preview',
+              '',
+              url,
+              '',
+              `This preview uses the dev Convex deployment \`${origin}\`. Production stays on \`https://fine-gnat-433.convex.cloud\`.`,
+            ].join('\n');
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+              per_page: 100,
+            });
+            const existing = comments.find((comment) => comment.body?.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body,
+              });
+            }
