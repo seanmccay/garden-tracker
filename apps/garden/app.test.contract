@@ -1,0 +1,37 @@
+test "checking today's unzip marks it done"
+  epoch "2026-01-15T15:00:00Z"
+  time-zone "America/Chicago"
+  clock data
+  expect text "week-title" == "This Week"
+  expect text "week-range" == "Jan 12–18"
+  type "cue-unzip" "true"
+  clock data
+  expect state garden.week.cues.0 .state == "done"
+
+test "adding a packet shows it under Seeds and Trays"
+  epoch "2026-01-15T15:00:00Z"
+  time-zone "America/Chicago"
+  clock data
+  tap "tab-inventory"
+  clock settle
+  tap "add-inventory"
+  tap "choose-packet"
+  clock settle
+  type "packet-variety" "Cherokee Purple"
+  tap "packet-save"
+  clock data
+  clock settle
+  tap "packet-p1"
+  clock settle
+  expect text "packet-title" == "Cherokee Purple"
+
+test "the setup checklist toggles"
+  epoch "2026-01-15T15:00:00Z"
+  time-zone "America/Chicago"
+  clock data
+  tap "tab-guide"
+  clock settle
+  expect state garden.guide.checklist.0 .done == false
+  type "check-thermometer" "true"
+  clock data
+  expect state garden.guide.checklist.0 .done == true

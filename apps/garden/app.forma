@@ -1,0 +1,37 @@
+forma garden
+
+theme
+  surface.canvas = light-dark(#F3F7F0, #17211B)
+  surface.header = light-dark(#DCECD4, #24352B)
+  surface.sage = light-dark(#E4F1DD, #2A3B31)
+  surface.card = light-dark(#FFFFFF, #24302A)
+  surface.badge = light-dark(#E7F3E1, #314238)
+  surface.amber = light-dark(#FDF3D7, #3A3018)
+  surface.terra = light-dark(#FCE8E4, #3A2420)
+  line.sage = light-dark(#D8E5D2, #3C4E42)
+  ink.forest = light-dark(#2E5A3B, #D7E8D4)
+  text.muted = light-dark(#5B6E5E, #B7C7B8)  pair=surface.card
+  ink.amber = light-dark(#8A5A14, #F3D48A)  pair=surface.amber
+  ink.terra = light-dark(#9A3B2E, #F6C2B8)  pair=surface.terra
+  ink.on-brand = #FFFFFF  scheme=fixed
+
+icons
+  icon.sun = icon(svg "icons/sun.svg")
+  icon.shade = icon(svg "icons/shade.svg")
+  icon.thermometer = icon(svg "icons/thermometer.svg")
+  icon.frost = icon(svg "icons/frost.svg")
+  icon.seedling = icon(svg "icons/seedling.svg")
+  icon.tomato = icon(svg "icons/tomato.svg")
+  icon.pepper = icon(svg "icons/pepper.svg")
+  icon.leaf = icon(svg "icons/leaf.svg")
+  icon.root = icon(svg "icons/root.svg")
+  icon.herb = icon(svg "icons/herb.svg")
+  icon.pod = icon(svg "icons/pod.svg")
+  icon.squash = icon(svg "icons/squash.svg")
+  icon.berry = icon(svg "icons/berry.svg")
+  icon.tray = icon(svg "icons/tray.svg")
+  icon.packet = icon(svg "icons/packet.svg")
+  icon.drop = icon(svg "icons/drop.svg")
+  icon.heat = icon(svg "icons/heat.svg")
+  icon.book = icon(svg "icons/book.svg")
+  icon.calendar = icon(svg "icons/calendar.svg")
