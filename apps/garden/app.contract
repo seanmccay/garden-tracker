@@ -147,7 +147,7 @@ component Garden
   state traySprouted = "0"
   state trayNotes = ""
   resource time = exactTime() as shape Time
-  resource garden = loadGarden(time.epochAtZero + tick) as shape Snapshot else blank()
+  resource garden = loadGarden() with (time.epochAtZero + tick) as shape Snapshot else blank()
   mutation cueSaved as shape Reply refreshes garden
   mutation taskSaved as shape Reply refreshes garden
   mutation added as shape Reply refreshes garden then afterTask
@@ -382,22 +382,27 @@ component Garden
               if e.name == "packet" or e.name == "tray" or e.name == "crop" or e.name == "rule"
                 column navigationKey=`${e.id}` navigationScroll=`detail-${e.id}` position="absolute" inset=0
                   display="flex" flex-direction="column"
-                  Detail(e=e, garden=garden, back=back, openEditPacket=openEditPacket, openEditTray=openEditTray, askRemovePacket=askRemovePacket, askRemoveTray=askRemoveTray)
-              if e.name == "addTask" or e.name == "logTemp"
+                  Detail(name=e.name, id=(e.name == "crop" ? "" : e.params.id), slug=(e.name == "crop" ? e.params.slug : ""), garden=garden, back=back, openEditPacket=openEditPacket, openEditTray=openEditTray, askRemovePacket=askRemovePacket, askRemoveTray=askRemoveTray)
+              if e.name == "addTask"
                 column navigationKey=`${e.id}` navigationPresentation="modal" position="absolute" inset=0
                   display="flex" flex-direction="column"
                   header display="flex" align-items="center" justify-content="space-between" padding="8px 16px"
-                    button press=back aria-label="Cancel" testId=(e.name == "addTask" ? "task-cancel" : "temp-cancel")
+                    button press=back aria-label="Cancel" testId="task-cancel"
                       image "symbol:close"
-                    text (e.name == "addTask" ? "New task" : "Tray temp") role="heading"
-                    button press=(e.name == "addTask" ? submitTask : submitTemp) buttonStyle="bordered-prominent" aria-label="Save"
-                      testId=(e.name == "addTask" ? "task-save" : "temp-save")
-                      disabled=(e.name == "addTask" ? taskHint != "" : tempEntryHint != "")
+                    text "New task" role="heading"
+                    button press=submitTask buttonStyle="bordered-prominent" aria-label="Save" testId="task-save" disabled=(taskHint != "")
                       image "symbol:checkmark"
-                  if e.name == "addTask"
-                    TaskForm(title=taskTitle, hint=taskHint, error=refusal, edit=editTaskTitle, save=submitTask)
-                  else
-                    TempForm(value=tempText, hint=tempEntryHint, error=refusal, edit=editTemp, save=submitTemp)
+                  TaskForm(title=taskTitle, hint=taskHint, error=refusal, edit=editTaskTitle, save=submitTask)
+              if e.name == "logTemp"
+                column navigationKey=`${e.id}` navigationPresentation="modal" position="absolute" inset=0
+                  display="flex" flex-direction="column"
+                  header display="flex" align-items="center" justify-content="space-between" padding="8px 16px"
+                    button press=back aria-label="Cancel" testId="temp-cancel"
+                      image "symbol:close"
+                    text "Tray temp" role="heading"
+                    button press=submitTemp buttonStyle="bordered-prominent" aria-label="Save" testId="temp-save" disabled=(tempEntryHint != "")
+                      image "symbol:checkmark"
+                  TempForm(value=tempText, hint=tempEntryHint, error=refusal, edit=editTemp, save=submitTemp)
               if e.name == "addPacket" or e.name == "editPacket"
                 column navigationKey=`${e.id}` navigationPresentation="modal" position="absolute" inset=0
                   display="flex" flex-direction="column"
@@ -454,32 +459,35 @@ component WeekList
     skipTask: action
     openTemp: action
   view
-    column flex=1 min-height=0 display="flex" flex-direction="column"
-      list id="week-list" appearance="auto" listStyle="inset-grouped" flex=1 min-height=0
+    list id="week-list" appearance="auto" listStyle="inset-grouped" flex=1 min-height=0
+      section
+        header
+          text "Greenhouse"
+        for cue in garden.week.cues.filter(c => c.visible) key=cue.key
+          row
+            input type="checkbox" checked=(cue.state == "done") change=toggleCue(cue.key) aria-label=cue.title testId=`cue-${cue.key}`
+            column flex=1 min-width=0
+              text cue.title
+              text cue.detail font="-exact-subheadline" color="-exact-secondary-label"
+        if garden.week.canLog
+          button press=openTemp testId="log-temp"
+            text "Log tray temp"
+        else
+          row
+            column flex=1 min-width=0
+              text garden.week.tempLabel testId="temp-label"
+              if garden.week.tempHint != ""
+                text garden.week.tempHint font="-exact-subheadline" color="-exact-secondary-label" testId="temp-hint"
+      if garden.week.today.length == 0 and garden.week.upcoming.length == 0
         section
           header
-            text "Greenhouse"
-          for cue in garden.week.cues.filter(c => c.visible) key=cue.key
-            row
-              input type="checkbox" checked=(cue.state == "done") change=toggleCue(cue.key) aria-label=cue.title testId=`cue-${cue.key}`
-              column flex=1 min-width=0
-                text cue.title
-                text cue.detail font="-exact-subheadline" color="-exact-secondary-label"
-          if garden.week.canLog
-            button press=openTemp testId="log-temp"
-              text "Log tray temp"
-          else
-            row
-              column flex=1 min-width=0
-                text garden.week.tempLabel testId="temp-label"
-                if garden.week.tempHint != ""
-                  text garden.week.tempHint font="-exact-subheadline" color="-exact-secondary-label" testId="temp-hint"
-        if garden.week.today.length > 0
-          TaskSection(title="Today", tasks=garden.week.today, setTask=setTask, skipTask=skipTask)
-        if garden.week.upcoming.length > 0
-          TaskSection(title="Upcoming", tasks=garden.week.upcoming, setTask=setTask, skipTask=skipTask)
-      if garden.week.today.length == 0 and garden.week.upcoming.length == 0
-        EmptyState(symbol="symbol:calendar", title="Nothing this week", message="Nothing this week — check the Guide for what to sow.")
+            text "This week"
+          row
+            text "Nothing this week. Check the Guide for what to sow."
+      if garden.week.today.length > 0
+        TaskSection(title="Today", tasks=garden.week.today, setTask=setTask, skipTask=skipTask)
+      if garden.week.upcoming.length > 0
+        TaskSection(title="Upcoming", tasks=garden.week.upcoming, setTask=setTask, skipTask=skipTask)
 
 component TaskSection
   props
@@ -612,7 +620,9 @@ component GuideList
 
 component Detail
   props
-    e: { name: string, params: { id: string, slug: string } }
+    name: string
+    id: string
+    slug: string
     garden: Snapshot
     back: action
     openEditPacket: action
@@ -621,17 +631,21 @@ component Detail
     askRemoveTray: action
   view
     header display="flex" align-items="center" padding="8px 16px"
-      text (e.name == "packet" ? packetTitle(garden.packets, e.params.id) : e.name == "tray" ? trayTitle(garden.trays, e.params.id) : e.name == "crop" ? cropTitle(garden.guide.crops, e.params.slug) : ruleTitle(garden.guide.rules, e.params.id)) role="heading" aria-level=2 testId=(e.name == "packet" ? "packet-title" : e.name == "tray" ? "tray-title" : e.name == "crop" ? "crop-title" : "rule-title") flex=1
-    if e.name == "packet" and garden.packets.filter(p => p.id == e.params.id).length == 0
-      EmptyState(symbol="symbol:alert", title="No such packet", message="It may have been deleted.")
-      button press=back buttonStyle="filled" testId="missing-back"
-        text "Back"
-    if e.name == "tray" and garden.trays.filter(t => t.id == e.params.id).length == 0
-      EmptyState(symbol="symbol:alert", title="No such tray", message="It may have been deleted.")
-      button press=back buttonStyle="filled" testId="missing-back"
-        text "Back"
+      text (name == "packet" ? packetTitle(garden.packets, id) : name == "tray" ? trayTitle(garden.trays, id) : name == "crop" ? cropTitle(garden.guide.crops, slug) : ruleTitle(garden.guide.rules, id)) role="heading" aria-level=2 testId=(name == "packet" ? "packet-title" : name == "tray" ? "tray-title" : name == "crop" ? "crop-title" : "rule-title") flex=1
     list appearance="auto" listStyle="inset-grouped" flex=1 min-height=0
-      for p in garden.packets.filter(p => e.name == "packet" and p.id == e.params.id) key=p.id
+      if name == "packet" and garden.packets.filter(p => p.id == id).length == 0
+        section
+          row
+            text "No such packet. It may have been deleted."
+          button press=back testId="missing-back"
+            text "Back"
+      if name == "tray" and garden.trays.filter(t => t.id == id).length == 0
+        section
+          row
+            text "No such tray. It may have been deleted."
+          button press=back testId="missing-back"
+            text "Back"
+      for p in garden.packets.filter(p => name == "packet" and p.id == id) key=p.id
         section
           row
             text "Crop"
@@ -651,7 +665,7 @@ component Detail
             text "Edit"
           button press=askRemovePacket(p.id) destructive=true testId="delete-packet"
             text "Delete packet"
-      for t in garden.trays.filter(t => e.name == "tray" and t.id == e.params.id) key=t.id
+      for t in garden.trays.filter(t => name == "tray" and t.id == id) key=t.id
         section
           row
             text "Crop"
@@ -677,7 +691,7 @@ component Detail
             text "Edit"
           button press=askRemoveTray(t.id) destructive=true testId="delete-tray"
             text "Delete tray"
-      for c in garden.guide.crops.filter(c => e.name == "crop" and c.slug == e.params.slug) key=c.slug
+      for c in garden.guide.crops.filter(c => name == "crop" and c.slug == slug) key=c.slug
         section
           row
             text "Start seeds"
@@ -693,7 +707,7 @@ component Detail
             text c.soilTemp
           row
             text c.tip flex=1 testId="crop-tip"
-      for r in garden.guide.rules.filter(r => e.name == "rule" and r.id == e.params.id) key=r.id
+      for r in garden.guide.rules.filter(r => name == "rule" and r.id == id) key=r.id
         section
           row
             text r.detail flex=1 testId="rule-detail"

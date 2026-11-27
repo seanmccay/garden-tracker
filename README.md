@@ -17,13 +17,17 @@ npx convex run seed:run
 
 Sprout calls `https://<deployment>.convex.site/v1/*` with `Authorization: Bearer <SPROUT_API_TOKEN>`. Do not give Sprout a deploy key. The morning cron (12:30 UTC) opens today's unzip task, and the late-March–September shade task. A Monday cron opens sow and transplant tasks for windows that start that week.
 
-Put the deployment URL in `apps/garden/backend.ts`:
+Put the deployment URL in `apps/garden/backend.ts` and the same origin in `apps/garden/app.ts`. Exact reads `grants` as a literal, so the grant is a separate string:
 
 ```ts
 export const CONVEX_URL = "https://<name>.convex.cloud";
 ```
 
-Leave it `""` to run the demo packed in the app. The web preview works with no backend.
+```ts
+export const grants = "net.fetch https://<name>.convex.cloud";
+```
+
+Leave both empty to run the demo packed in the app. The web preview works with no backend.
 
 ## Exact app
 

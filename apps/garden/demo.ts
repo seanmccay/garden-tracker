@@ -1,4 +1,4 @@
-import { CHECKLIST, CROPS, knownCrop } from "../../shared/catalog";
+import { CHECKLIST, CROPS, knownCrop } from "./shared/catalog";
 import {
   appWeek,
   blankTask,
@@ -19,8 +19,8 @@ import {
   type TaskStatus,
   type TrayLocation,
   type TrayStatus,
-} from "../../shared/garden";
-import { dayStart, shadeWindow } from "../../shared/time";
+} from "./shared/garden";
+import { dayStart, shadeWindow } from "./shared/time";
 
 type Packet = {
   id: string;
