@@ -1,4 +1,5 @@
 import { CHECKLIST, CROPS, MONTHS, REMINDERS, RULES, SITE, type Crop, type Season } from "./catalog";
+import { plantingBars, todayPercent, undatedWindow, type PlantBar } from "./timeline";
 import { chicagoParts, chicagoTime, dayEnd, dayStart, dueLabel, inShadeSeason, monthDay, sameDay, shadeWindow, weekBounds, weekSubtitle } from "./time";
 
 export type TaskType =
@@ -123,6 +124,8 @@ export type CropView = {
   startWhere: string;
   soilTemp: string;
   tip: string;
+  bars: PlantBar[];
+  undated: string;
 };
 
 export type CheckView = {
@@ -138,6 +141,7 @@ export type GuideView = {
   rules: typeof RULES;
   crops: CropView[];
   months: typeof MONTHS;
+  today: number;
 };
 
 export type Snapshot = {
@@ -482,16 +486,19 @@ export function presentCrops(): CropView[] {
     startWhere: crop.startWhere,
     soilTemp: crop.soilTemp,
     tip: crop.tip,
+    bars: plantingBars(crop),
+    undated: undatedWindow(crop),
   }));
 }
 
-export function presentGuide(checks: CheckView[]): GuideView {
+export function presentGuide(checks: CheckView[], now: number): GuideView {
   return {
     site: SITE,
     checklist: [...checks].sort((a, b) => a.sort - b.sort),
     rules: RULES,
     crops: presentCrops(),
     months: MONTHS,
+    today: todayPercent(now),
   };
 }
 
@@ -500,6 +507,9 @@ export function emptySnapshot(now: number): Snapshot {
     week: appWeek([], now),
     packets: [],
     trays: [],
-    guide: presentGuide(CHECKLIST.map((item) => ({ ...item, done: false }))),
+    guide: presentGuide(
+      CHECKLIST.map((item) => ({ ...item, done: false })),
+      now,
+    ),
   };
 }

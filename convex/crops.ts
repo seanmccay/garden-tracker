@@ -10,6 +10,6 @@ export const guide = query({
       stored.length === 0
         ? CHECKLIST.map((item) => ({ ...item, done: false }))
         : stored.map((item) => ({ key: item.key, title: item.title, done: item.done, sort: item.sort }));
-    return presentGuide(items);
+    return presentGuide(items, Date.now());
   },
 });

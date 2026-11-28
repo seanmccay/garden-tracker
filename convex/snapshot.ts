@@ -29,7 +29,7 @@ export const load = query({
       week: appWeek(tasks, args.now),
       packets: packetViews,
       trays: trayViews,
-      guide: presentGuide(checks),
+      guide: presentGuide(checks, args.now),
     };
   },
 });

@@ -22,11 +22,12 @@
 //   Week = { subtitle: string; tempLabel: string; tempHint: string; canLog: boolean; cues: Cue[]; today: Task[]; upcoming: Task[] }
 //   Packet = { id: string; cropSlug: string; cropName: string; title: string; subtitle: string; status: string; statusLabel: string; quantity: number; variety: string; notes: string }
 //   Tray = { id: string; name: string; cropSlug: string; cropName: string; location: string; locationLabel: string; status: string; statusLabel: string; cellCount: number; sproutedCount: number; plantedLabel: string; notes: string }
-//   Crop = { slug: string; name: string; kind: string; seasons: string[]; seasonLabel: string; startSeeds: string; plantOut: string; startWhere: string; soilTemp: string; tip: string }
+//   Bar = { kind: string; left: number; width: number }
+//   Crop = { slug: string; name: string; kind: string; seasons: string[]; seasonLabel: string; startSeeds: string; plantOut: string; startWhere: string; soilTemp: string; tip: string; bars: Bar[]; undated: string }
 //   CheckItem = { key: string; title: string; done: boolean; sort: number }
 //   Rule = { id: string; title: string; detail: string }
 //   Month = { lead: string; title: string; detail: string }
-//   Guide = { site: string; checklist: CheckItem[]; rules: Rule[]; crops: Crop[]; months: Month[] }
+//   Guide = { site: string; checklist: CheckItem[]; rules: Rule[]; crops: Crop[]; months: Month[]; today: number }
 //   Snapshot = { week: Week; packets: Packet[]; trays: Tray[]; guide: Guide }
 
 /** Storage capabilities supplied by the host. Import these types; there are
@@ -281,34 +282,36 @@ type T9 = T7[];
 type T10 = { "subtitle": T4; "tempLabel": T4; "tempHint": T4; "canLog": T3; "cues": T8; "today": T9; "upcoming": T9; };
 type T11 = { "id": T4; "cropSlug": T4; "cropName": T4; "title": T4; "subtitle": T4; "status": T4; "statusLabel": T4; "quantity": T0; "variety": T4; "notes": T4; };
 type T12 = { "id": T4; "name": T4; "cropSlug": T4; "cropName": T4; "location": T4; "locationLabel": T4; "status": T4; "statusLabel": T4; "cellCount": T0; "sproutedCount": T0; "plantedLabel": T4; "notes": T4; };
-type T13 = T4[];
-type T14 = { "slug": T4; "name": T4; "kind": T4; "seasons": T13; "seasonLabel": T4; "startSeeds": T4; "plantOut": T4; "startWhere": T4; "soilTemp": T4; "tip": T4; };
-type T15 = { "key": T4; "title": T4; "done": T3; "sort": T0; };
-type T16 = { "id": T4; "title": T4; "detail": T4; };
-type T17 = { "lead": T4; "title": T4; "detail": T4; };
-type T18 = T15[];
-type T19 = T16[];
-type T20 = T14[];
-type T21 = T17[];
-type T22 = { "site": T4; "checklist": T18; "rules": T19; "crops": T20; "months": T21; };
-type T23 = T11[];
-type T24 = T12[];
-type T25 = { "week": T10; "packets": T23; "trays": T24; "guide": T22; };
-type T26 = { "id": T4; "slug": T4; };
-type T27 = { "id": T0; "name": T4; "url": T4; "tab": T4; "params": T26; "fragment": T4; };
-type T28 = T27[];
-type T29 = { "name": T4; "stack": T28; };
+type T13 = { "kind": T4; "left": T0; "width": T0; };
+type T14 = T4[];
+type T15 = T13[];
+type T16 = { "slug": T4; "name": T4; "kind": T4; "seasons": T14; "seasonLabel": T4; "startSeeds": T4; "plantOut": T4; "startWhere": T4; "soilTemp": T4; "tip": T4; "bars": T15; "undated": T4; };
+type T17 = { "key": T4; "title": T4; "done": T3; "sort": T0; };
+type T18 = { "id": T4; "title": T4; "detail": T4; };
+type T19 = { "lead": T4; "title": T4; "detail": T4; };
+type T20 = T17[];
+type T21 = T18[];
+type T22 = T16[];
+type T23 = T19[];
+type T24 = { "site": T4; "checklist": T20; "rules": T21; "crops": T22; "months": T23; "today": T0; };
+type T25 = T11[];
+type T26 = T12[];
+type T27 = { "week": T10; "packets": T25; "trays": T26; "guide": T24; };
+type T28 = { "id": T4; "slug": T4; };
+type T29 = { "id": T0; "name": T4; "url": T4; "tab": T4; "params": T28; "fragment": T4; };
 type T30 = T29[];
-type T31 = { "tab": T4; "tabs": T30; "next": T0; };
-type T32 = T5 | null;
+type T31 = { "name": T4; "stack": T30; };
+type T32 = T31[];
+type T33 = { "tab": T4; "tabs": T32; "next": T0; };
+type T34 = T5 | null;
 
 /** Sources called by compiled mutation sends. */
 export type MutationSource = "addTask" | "logTemp" | "removePacket" | "removeTray" | "savePacket" | "saveTray" | "setCheck" | "setCue" | "setStatus";
 
 export interface SourceMap {
   "addTask": { args: [T4, T0]; result: T5 };
-  "blank": { args: []; result: T25 };
-  "loadGarden": { args: [T0]; result: T25 };
+  "blank": { args: []; result: T27 };
+  "loadGarden": { args: [T0]; result: T27 };
   "logTemp": { args: [T0, T0]; result: T5 };
   "removePacket": { args: [T4]; result: T5 };
   "removeTray": { args: [T4]; result: T5 };

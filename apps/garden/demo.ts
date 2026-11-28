@@ -79,7 +79,7 @@ export function snapshot(now: number): Snapshot {
       .map((packet) => presentPacket(packet))
       .sort((a, b) => (cropOrder.get(a.cropSlug) ?? 99) - (cropOrder.get(b.cropSlug) ?? 99) || a.title.localeCompare(b.title)),
     trays: active.map((tray) => presentTray(tray)).sort((a, b) => a.name.localeCompare(b.name)),
-    guide: presentGuide(checks),
+    guide: presentGuide(checks, now),
   };
 }
 

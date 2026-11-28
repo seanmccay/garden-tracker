@@ -75,6 +75,11 @@ shape Tray
   plantedLabel: string
   notes: string
 
+shape Bar
+  kind: string
+  left: number
+  width: number
+
 shape Crop
   slug: string
   name: string
@@ -86,6 +91,8 @@ shape Crop
   startWhere: string
   soilTemp: string
   tip: string
+  bars: Bar[]
+  undated: string
 
 shape CheckItem
   key: string
@@ -109,6 +116,7 @@ shape Guide
   rules: Rule[]
   crops: Crop[]
   months: Month[]
+  today: number
 
 shape Snapshot
   week: Week
@@ -133,6 +141,7 @@ fn heatInk(hint: string): string = hint == "Move trays out." ? "ink.terra" : hin
 fn statusFill(status: string): string = status == "low" ? "surface.amber" : status == "empty" or status == "used" or status == "failed" ? "surface.terra" : "surface.badge"
 fn statusInk(status: string): string = status == "low" ? "ink.amber" : status == "empty" or status == "used" or status == "failed" ? "ink.terra" : "ink.forest"
 fn readyOf(items: CheckItem[]): number = items.filter(item => item.done).length
+fn barFill(kind: string): string = kind == "indoor" ? "ink.forest" : kind == "direct" ? "ink.amber" : "ink.terra"
 
 component Garden
   state tick = 0
@@ -643,6 +652,47 @@ component GuideList
                   text rule.id font="-exact-headline" color="ink.forest"
                 text rule.title flex=1 color="ink.forest"
                 IconBadge(icon=ruleIcon(rule.id), fill="surface.badge")
+        column gap=10 background-color="surface.card" border-radius=24 padding=16
+          text "Planting year" font="-exact-title3" color="ink.forest"
+          row gap=8 flex-wrap="wrap"
+            row align-items="center" gap=6
+              row width=14 height=8 border-radius=4 background-color="ink.forest"
+              text "Start indoors" font="-exact-caption1" color="text.muted"
+            row align-items="center" gap=6
+              row width=14 height=8 border-radius=4 background-color="ink.amber"
+              text "Direct sow" font="-exact-caption1" color="text.muted"
+            row align-items="center" gap=6
+              row width=14 height=8 border-radius=4 background-color="ink.terra"
+              text "Transplant" font="-exact-caption1" color="text.muted"
+          text "Harvest dates are not in the crop list." font="-exact-footnote" color="text.muted"
+          row overflow-x="auto" width="100%" testId="timeline"
+            column min-width="40rem" width="100%" gap=4
+              row align-items="flex-end" gap=8
+                row width="8.5rem" min-width="8.5rem"
+                row flex=1 position="relative"
+                  text "Jan" flex=1 font="-exact-caption2" color="text.muted"
+                  text "Feb" flex=1 font="-exact-caption2" color="text.muted"
+                  text "Mar" flex=1 font="-exact-caption2" color="text.muted"
+                  text "Apr" flex=1 font="-exact-caption2" color="text.muted"
+                  text "May" flex=1 font="-exact-caption2" color="text.muted"
+                  text "Jun" flex=1 font="-exact-caption2" color="text.muted"
+                  text "Jul" flex=1 font="-exact-caption2" color="text.muted"
+                  text "Aug" flex=1 font="-exact-caption2" color="text.muted"
+                  text "Sep" flex=1 font="-exact-caption2" color="text.muted"
+                  text "Oct" flex=1 font="-exact-caption2" color="text.muted"
+                  text "Nov" flex=1 font="-exact-caption2" color="text.muted"
+                  text "Dec" flex=1 font="-exact-caption2" color="text.muted"
+                  text "Today" position="absolute" left=`${guide.today}%` bottom=0 font="-exact-caption2" color="ink.forest"
+              for crop in guide.crops key=crop.slug
+                link href=path("crop", crop.slug) testId=`timeline-${crop.slug}`
+                  row align-items="center" gap=8 min-height=28
+                    text crop.name width="8.5rem" min-width="8.5rem" font="-exact-footnote" color="ink.forest"
+                    row flex=1 min-width=0 height=22 position="relative" background-color="surface.badge" border-radius=6
+                      if crop.undated != ""
+                        text crop.undated font="-exact-caption2" color="text.muted" padding="2px 8px"
+                      for bar in crop.bars key=`${crop.slug}-${bar.kind}-${bar.left}`
+                        row position="absolute" top=6 height=10 left=`${bar.left}%` width=`${bar.width}%` background-color=barFill(bar.kind) border-radius=4
+                      row position="absolute" top=0 bottom=0 left=`${guide.today}%` width=2 background-color="ink.forest"
         column gap=10
           text "Crops" font="-exact-title3" color="ink.forest"
           row testId="season" role="group" aria-label="Season" gap=8 flex-wrap="wrap"
