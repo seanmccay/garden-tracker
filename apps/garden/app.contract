@@ -18,6 +18,9 @@ shape Time
   epochAtZero: number
   utcOffset: number
 
+shape Viewport
+  width: number
+
 shape Reply
   ok: bool
   error: string
@@ -154,7 +157,9 @@ component Garden
   state traySprouted = "0"
   state trayNotes = ""
   resource time = exactTime() as shape Time
+  resource viewport = exactViewport() as shape Viewport
   resource garden = loadGarden() with (time.epochAtZero + tick) as shape Snapshot else blank()
+  derive desktop = viewport.width >= 900
   mutation cueSaved as shape Reply refreshes garden
   mutation taskSaved as shape Reply refreshes garden
   mutation added as shape Reply refreshes garden then afterTask
@@ -354,14 +359,14 @@ component Garden
     showModal("remove-tray")
 
   view
-    main navigationKey=`${top(nav).id}` navigationBack="back" navigate=follow testId="app" width="100%" height="100%"
+    main navigationKey=`${top(nav).id}` navigationBack="back" navigate=follow testId="app" width="100%" height="100%" position="relative"
       background-color="surface.canvas" color="ink.forest" display="flex" flex-direction="column"
       column flex=1 min-height=0 position="relative"
         for t in nav.tabs key=t.name
-          column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0 background-color="surface.canvas"
+          column role="tabpanel" id=`panel-${t.name}` position="absolute" top=0 bottom=0 right=0 left=(desktop ? "88px" : "0px") background-color="surface.canvas"
             for e in t.stack key=e.id
               if e.name == "week" or e.name == "inventory" or e.name == "guide"
-                column navigationKey=`${e.id}` navigationSplit="split" navigationScroll=`scroll-${e.id}` position="absolute" inset=0
+                column navigationKey=`${e.id}` navigationSplit="none" navigationScroll=`scroll-${e.id}` position="absolute" inset=0
                   display="flex" flex-direction="column" background-color="surface.canvas"
                   header background-color="surface.header" display="flex" align-items="center" gap=12 padding="12px 16px"
                     column flex=1 min-width=0 gap=2
@@ -434,18 +439,20 @@ component Garden
                     button press=submitTray appearance="none" background-color="ink.forest" color="ink.on-brand" border-radius=999 padding="8px 14px" aria-label="Save" testId="tray-save" disabled=(trayHint != "")
                       text "Save"
                   TrayForm(crops=garden.guide.crops, name=trayName, crop=trayCrop, location=trayLocation, status=trayStatus, cells=trayCells, sprouted=traySprouted, notes=trayNotes, hint=trayHint, error=refusal, editName=editTrayName, editCrop=editTrayCrop, editLocation=editTrayLocation, editStatus=editTrayStatus, editCells=editTrayCells, editSprouted=editTraySprouted, editNotes=editTrayNotes, save=submitTray)
-      row role="tablist" testId="tabs" background-color="surface.card" padding="6px 8px 10px" gap=4
-        button role="tab" appearance="none" aria-controls="panel-week" aria-selected=(nav.tab == "week") press=pick("week") testId="tab-week" flex=1
+      row role="tablist" testId="tabs" background-color="surface.card" gap=4
+        position=(desktop ? "absolute" : "relative") top=(desktop ? "0px" : "auto") bottom=(desktop ? "0px" : "auto") left=(desktop ? "0px" : "auto") width=(desktop ? "88px" : "auto") box-sizing="border-box"
+        flex-direction=(desktop ? "column" : "row") align-items="stretch" justify-content="flex-start" padding=(desktop ? "16px 6px" : "6px 8px 10px")
+        button role="tab" appearance="none" aria-controls="panel-week" aria-selected=(nav.tab == "week") press=pick("week") testId="tab-week" flex=(desktop ? "none" : "1")
           column align-items="center" gap=2
             row border-radius=16 padding="6px 16px" background-color=(nav.tab == "week" ? "surface.sage" : "surface.card")
               image "symbol:icon.calendar" color=(nav.tab == "week" ? "ink.forest" : "text.muted") aria-hidden=true
             text "This Week" font="-exact-caption1" color=(nav.tab == "week" ? "ink.forest" : "text.muted")
-        button role="tab" appearance="none" aria-controls="panel-inventory" aria-selected=(nav.tab == "inventory") press=pick("inventory") testId="tab-inventory" flex=1
+        button role="tab" appearance="none" aria-controls="panel-inventory" aria-selected=(nav.tab == "inventory") press=pick("inventory") testId="tab-inventory" flex=(desktop ? "none" : "1")
           column align-items="center" gap=2
             row border-radius=16 padding="6px 16px" background-color=(nav.tab == "inventory" ? "surface.sage" : "surface.card")
               image "symbol:icon.seedling" color=(nav.tab == "inventory" ? "ink.forest" : "text.muted") aria-hidden=true
             text "Seeds" font="-exact-caption1" color=(nav.tab == "inventory" ? "ink.forest" : "text.muted")
-        button role="tab" appearance="none" aria-controls="panel-guide" aria-selected=(nav.tab == "guide") press=pick("guide") testId="tab-guide" flex=1
+        button role="tab" appearance="none" aria-controls="panel-guide" aria-selected=(nav.tab == "guide") press=pick("guide") testId="tab-guide" flex=(desktop ? "none" : "1")
           column align-items="center" gap=2
             row border-radius=16 padding="6px 16px" background-color=(nav.tab == "guide" ? "surface.sage" : "surface.card")
               image "symbol:icon.book" color=(nav.tab == "guide" ? "ink.forest" : "text.muted") aria-hidden=true

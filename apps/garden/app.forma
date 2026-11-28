@@ -10,10 +10,10 @@ theme
   surface.terra = light-dark(#FCE8E4, #3A2420)
   line.sage = light-dark(#D8E5D2, #3C4E42)
   ink.forest = light-dark(#2E5A3B, #D7E8D4)
-  text.muted = light-dark(#5B6E5E, #B7C7B8)  pair=surface.card
+  text.muted = light-dark(#596C5C, #B7C7B8)  pair=surface.card
   ink.amber = light-dark(#8A5A14, #F3D48A)  pair=surface.amber
   ink.terra = light-dark(#9A3B2E, #F6C2B8)  pair=surface.terra
-  ink.on-brand = #FFFFFF  scheme=fixed
+  ink.on-brand = light-dark(#FFFFFF, #2E5A3B)  pair=ink.forest
 
 icons
   icon.sun = icon(svg "icons/sun.svg")
