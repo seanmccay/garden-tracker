@@ -5,8 +5,8 @@ const base = "https://fine-gnat-433.convex.site";
 export const prod = action({
   args: {},
   handler: async () => {
-    const auth = process.env.SPROUT_API_TOKEN;
-    if (!auth) return { ok: false, error: "missing token" };
+    const auth = (process.env.SPROUT_API_TOKEN ?? "").replace(/\s+/g, "").replace(/^"|"$/g, "");
+    if (auth === "") return { ok: false, error: "missing token" };
     async function hit(method: string, path: string, body?: unknown) {
       const response = await fetch(base + path, {
         method,
