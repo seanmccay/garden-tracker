@@ -2,15 +2,21 @@ import { execFileSync } from "node:child_process";
 
 const base = "https://fine-gnat-433.convex.site";
 
+function redact(text) {
+  return String(text).replace(/[A-Za-z0-9+/=_-]{24,}/g, "[redacted]");
+}
+
 function token() {
   let raw = "";
   try {
-    raw = execFileSync("npx", ["convex", "env", "get", "SPROUT_API_TOKEN"], {
+    raw = execFileSync(process.execPath, ["node_modules/convex/bin/main.js", "env", "get", "SPROUT_API_TOKEN"], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     });
-  } catch {
+  } catch (error) {
+    const detail = error instanceof Error && "stderr" in error ? error.stderr : "";
     console.error("could not read SPROUT_API_TOKEN");
+    console.error(redact(detail).slice(0, 800));
     process.exit(1);
   }
   const value = raw
