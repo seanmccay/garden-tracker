@@ -592,11 +592,14 @@ async function settings(ctx: ActionCtx, method: string, request: Request) {
   if (method === "PATCH") {
     const parsed = await readJson(request);
     if (!parsed.ok) return json({ error: parsed.error }, 400);
-    const lat = requiredNumber(parsed.value, "lat");
-    const lon = requiredNumber(parsed.value, "lon");
+    const lat = optionalNumber(parsed.value, "lat");
+    const lon = optionalNumber(parsed.value, "lon");
+    const windRiskMph = optionalNumber(parsed.value, "windRiskMph");
     if (lat === "bad") return problem("lat must be a number", "lat");
     if (lon === "bad") return problem("lon must be a number", "lon");
-    return json(await ctx.runMutation(internal.settings.save, { lat, lon }));
+    if (windRiskMph === "bad") return problem("windRiskMph must be a number", "windRiskMph");
+    if (lat === undefined && lon === undefined && windRiskMph === undefined) return problem("lat, lon, or windRiskMph is required", "lat");
+    return json(await ctx.runMutation(internal.settings.save, { lat, lon, windRiskMph }));
   }
   return json({ error: "not found" }, 404);
 }

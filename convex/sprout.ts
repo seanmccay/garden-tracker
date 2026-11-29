@@ -349,20 +349,21 @@ export const endpoints: Endpoint[] = [
     ],
   },
   { method: "DELETE", path: "/v1/reminders/{key}", summary: "Delete a reminder." },
-  { method: "GET", path: "/v1/settings", summary: "Garden latitude and longitude. Default 30.48, -98.15." },
+  { method: "GET", path: "/v1/settings", summary: "Garden point and the pop-up wind-risk gust threshold. Defaults 30.48, -98.15 and 25 mph." },
   {
     method: "PATCH",
     path: "/v1/settings",
-    summary: "Move the weather point.",
+    summary: "Move the weather point or change windRiskMph. Send lat and lon together.",
     body: [
-      { name: "lat", type: "number", required: true },
-      { name: "lon", type: "number", required: true },
+      { name: "lat", type: "number" },
+      { name: "lon", type: "number" },
+      { name: "windRiskMph", type: "number" },
     ],
   },
   {
     method: "GET",
     path: "/v1/weather",
-    summary: "Cached National Weather Service forecast. refresh=1 fetches again. A failed fetch keeps the last cache and sets error.",
+    summary: "Cached forecast, hourly wind (speed, gust, direction), and daily max wind. Gusts come from the NWS gridpoint windGust layer. A day is windRisk when its max gust is at or above settings.windRiskMph. refresh=1 fetches again.",
     query: [{ name: "refresh", type: "1" }],
   },
 ];

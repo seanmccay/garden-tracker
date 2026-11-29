@@ -4,6 +4,7 @@ import { MONTHS, REMINDERS } from "../shared/catalog";
 import { httpWeek, tempHint } from "../shared/garden";
 import { monthCovers } from "../shared/timeline";
 import { chicagoParts, weekSubtitle } from "../shared/time";
+import { flagWind, windAlerts } from "../shared/nws";
 import { planPackets, upcomingStarts } from "../shared/plan";
 import { trayJson } from "./docs";
 import { readTasks } from "./tasks";
@@ -53,18 +54,25 @@ export const load = internalQuery({
       args.now,
     );
     const cached = await ctx.db.query("weather").withIndex("by_key", (q) => q.eq("key", "garden")).unique();
+    const place = await ctx.db.query("settings").withIndex("by_key", (q) => q.eq("key", "garden")).unique();
+    const windRiskMph = place?.windRiskMph ?? 25;
+    const days = flagWind(cached?.days ?? [], windRiskMph);
     const weather = cached
       ? {
           fetchedAt: cached.fetchedAt || null,
           lat: cached.lat,
           lon: cached.lon,
-          days: cached.days,
-          frost: cached.days.filter((day) => day.frost),
-          heat: cached.days.filter((day) => day.heat),
+          days,
+          frost: days.filter((day) => day.frost),
+          heat: days.filter((day) => day.heat),
+          windRiskMph,
+          windRisk: days.filter((day) => day.windRisk).map((day) => ({ date: day.date, maxWindMph: day.maxWindMph ?? null, maxGustMph: day.maxGustMph ?? null })),
+          windHint: days.some((day) => day.windRisk) ? "Stake or close the pop-up." : "",
           alerts: cached.alerts,
+          windAlerts: windAlerts(cached.alerts),
           error: cached.error ?? null,
         }
-      : { fetchedAt: null, lat: null, lon: null, days: [], frost: [], heat: [], alerts: [], error: null };
+      : { fetchedAt: null, lat: null, lon: null, days: [], frost: [], heat: [], windRiskMph, windRisk: [], windHint: "", alerts: [], windAlerts: [], error: null };
     return {
       now: args.now,
       timeZone: "America/Chicago",

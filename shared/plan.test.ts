@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { CROPS } from "./catalog";
-import { parseForecast, weatherLine } from "./nws";
+import { dailyWind, degreesToCardinal, flagWind, hourlyWind, kmhToMph, parseForecast, parseWindMph, weatherLine, windAlerts } from "./nws";
 import { planPacket, upcomingStarts } from "./plan";
 
 const JAN_1 = Date.parse("2026-01-01T15:00:00.000Z");
@@ -50,4 +50,27 @@ test("a night at 35°F is a frost risk and 85°F is greenhouse heat", () => {
   expect(days[0]).toMatchObject({ date: "2026-11-29", highF: 63, lowF: 35, frost: true, heat: false });
   expect(days[1]).toMatchObject({ highF: 85, lowF: 50, frost: false, heat: true });
   expect(weatherLine(days, [])).toBe("Today 63°/35° · frost risk · greenhouse heat 11-30");
+});
+
+test("hourly wind uses the forecast direction and grid gusts in mph", () => {
+  expect(parseWindMph("5 to 10 mph")).toBe(10);
+  expect(kmhToMph(35.188)).toBe(22);
+  expect(degreesToCardinal(320)).toBe("NW");
+  const hours = hourlyWind(
+    [
+      { startTime: "2026-11-29T15:00:00-06:00", windSpeed: "10 mph", windDirection: "NNW" },
+      { startTime: "2026-11-29T16:00:00-06:00", windSpeed: "12 mph", windDirection: "N" },
+    ],
+    [
+      { validTime: "2026-11-29T21:00:00+00:00/PT2H", value: 40.2336 },
+    ],
+    [{ validTime: "2026-11-29T21:00:00+00:00/PT1H", value: 330 }],
+  );
+  expect(hours[0]).toMatchObject({ windMph: 10, gustMph: 25, direction: "NNW" });
+  expect(hours[1]).toMatchObject({ windMph: 12, gustMph: 25, direction: "N" });
+  const days = flagWind(dailyWind([{ date: "2026-11-29", highF: 63, lowF: 35, frost: true, heat: false }], hours), 25);
+  expect(days[0]).toMatchObject({ maxWindMph: 12, maxGustMph: 25, windRisk: true });
+  expect(flagWind(days, 26)[0]?.windRisk).toBe(false);
+  expect(windAlerts([{ event: "Wind Advisory", headline: "", severity: "Moderate" }, { event: "High Wind Warning", headline: "", severity: "Severe" }, { event: "Frost Advisory", headline: "", severity: "Minor" }])).toHaveLength(2);
+  expect(weatherLine(days, [{ event: "Wind Advisory", headline: "", severity: "Moderate" }])).toContain("wind risk");
 });

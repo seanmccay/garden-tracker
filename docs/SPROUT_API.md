@@ -38,7 +38,7 @@ curl -sS -H "Authorization: Bearer $SPROUT_API_TOKEN" \
   "https://fine-gnat-433.convex.site/v1/summary"
 ```
 
-`week.today` and `week.upcoming` are tasks. `week.cues` is unzip, shade, and frost. `trays` hides transplanted and failed trays. `temperature.f` is the latest `log_temp`, or null. `sowThisMonth` and `plantThisMonth` are the reminders for the current Chicago month. `month` is the matching note. `starts` is the next two weeks from `/v1/plan`. `weather.days` is the cached forecast; `weather.frost` is nights at or below 36°F and `weather.heat` is days at or above 85°F.
+`week.today` and `week.upcoming` are tasks. `week.cues` is unzip, shade, and frost. `trays` hides transplanted and failed trays. `temperature.f` is the latest `log_temp`, or null. `sowThisMonth` and `plantThisMonth` are the reminders for the current Chicago month. `month` is the matching note. `starts` is the next two weeks from `/v1/plan`. `weather.days` is the cached forecast. `weather.frost` is nights at or below 36°F, `weather.heat` is days at or above 85°F, and `weather.windRisk` is days whose gust is at or above `weather.windRiskMph` (default 25). `weather.windAlerts` are Wind Advisory and High Wind alerts.
 
 `GET /v1/this-week` is the week window only. Optional `from` and `to` are Unix milliseconds.
 
@@ -93,14 +93,14 @@ curl -sS -X PATCH -H "Authorization: Bearer $SPROUT_API_TOKEN" \
 
 ## Weather
 
-`GET /v1/settings` is the point the forecast uses. Default `30.48, -98.15`. PATCH `{ "lat", "lon" }` to move it.
+`GET /v1/settings` is the forecast point and `windRiskMph` (default 25). PATCH `{ "lat", "lon" }` to move it, or `{ "windRiskMph": 30 }` to change only the gust threshold.
 
 ```sh
 curl -sS -H "Authorization: Bearer $SPROUT_API_TOKEN" \
   "https://fine-gnat-433.convex.site/v1/weather?refresh=1"
 ```
 
-`days` are the next seven, with `highF`, `lowF`, `frost` (night at or below 36°F), and `heat` (day at or above 85°F). `alerts` are active NWS alerts. A failed fetch keeps the last `days` and sets `error`, with `fetchedAt` from the last success. An hourly cron refreshes the cache. `?refresh=1` fetches immediately.
+`days` are the next seven, with `highF`, `lowF`, `frost` (night at or below 36°F), `heat` (day at or above 85°F), `maxWindMph`, and `maxGustMph`. `windRisk` is true when that day's gust is at or above `windRiskMph`. `hours` is each hour's `windMph`, `gustMph` (from the gridpoint `windGust` layer, converted from km/h), and `direction`. `windAlerts` are active Wind Advisory and High Wind alerts. `windHint` is `Stake or close the pop-up.` when any day is a wind risk. The same wind fields are on `GET /v1/summary` under `weather`, without the hourly list. A failed fetch keeps the last cache and sets `error`. An hourly cron refreshes it. `?refresh=1` fetches immediately.
 
 ## Crops
 

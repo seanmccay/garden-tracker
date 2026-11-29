@@ -40,7 +40,8 @@ export const run = mutation({
       } else await ctx.db.insert("reminders", { key, ...reminder });
     }
     const settings = await ctx.db.query("settings").withIndex("by_key", (q) => q.eq("key", "garden")).unique();
-    if (!settings) await ctx.db.insert("settings", { key: "garden", lat: 30.48, lon: -98.15 });
+    if (!settings) await ctx.db.insert("settings", { key: "garden", lat: 30.48, lon: -98.15, windRiskMph: 25 });
+    else if (settings.windRiskMph === undefined) await ctx.db.patch(settings._id, { windRiskMph: 25 });
     return { crops: CROPS.length, checklist: CHECKLIST.length, months: MONTHS.length, rules: RULES.length, reminders: REMINDERS.length };
   },
 });

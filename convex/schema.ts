@@ -158,6 +158,7 @@ export default defineSchema({
     key: v.string(),
     lat: v.number(),
     lon: v.number(),
+    windRiskMph: v.optional(v.number()),
   }).index("by_key", ["key"]),
 
   weather: defineTable({
@@ -172,7 +173,19 @@ export default defineSchema({
         lowF: v.union(v.number(), v.null()),
         frost: v.boolean(),
         heat: v.boolean(),
+        maxWindMph: v.optional(v.union(v.number(), v.null())),
+        maxGustMph: v.optional(v.union(v.number(), v.null())),
       }),
+    ),
+    hours: v.optional(
+      v.array(
+        v.object({
+          at: v.string(),
+          windMph: v.union(v.number(), v.null()),
+          gustMph: v.union(v.number(), v.null()),
+          direction: v.union(v.string(), v.null()),
+        }),
+      ),
     ),
     alerts: v.array(
       v.object({

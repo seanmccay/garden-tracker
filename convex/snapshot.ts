@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { query } from "./_generated/server";
 import { CHECKLIST, CROPS, MONTHS, RULES, type Crop } from "../shared/catalog";
 import { appWeek, presentGuide, presentPacket, presentTray, type CheckView } from "../shared/garden";
-import { weatherLine } from "../shared/nws";
+import { flagWind, weatherLine } from "../shared/nws";
 import { readTasks } from "./tasks";
 
 const FINISHED = new Set(["transplanted", "failed"]);
@@ -64,8 +64,9 @@ export const load = query({
         status: row.status === "needed" ? "Needed" : row.status === "ordered" ? "Ordered" : "Have",
       }));
     const cached = await ctx.db.query("weather").withIndex("by_key", (q) => q.eq("key", "garden")).unique();
+    const place = await ctx.db.query("settings").withIndex("by_key", (q) => q.eq("key", "garden")).unique();
     const week = appWeek(tasks, args.now);
-    week.weatherLine = cached ? weatherLine(cached.days, cached.alerts) : "";
+    week.weatherLine = cached ? weatherLine(flagWind(cached.days, place?.windRiskMph ?? 25), cached.alerts) : "";
     return {
       week,
       packets: packetViews,
