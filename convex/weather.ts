@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { action, internalAction, internalMutation, internalQuery } from "./_generated/server";
+import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 import {
   dailyWind,
@@ -165,27 +165,5 @@ export const refresh = internalAction({
       await ctx.runMutation(internal.weather.noteError, { error: "National Weather Service did not answer." });
       return { ok: false };
     }
-  },
-});
-
-export const sample = action({
-  args: {},
-  handler: async (ctx): Promise<Record<string, unknown>> => {
-    await ctx.runAction(internal.weather.refresh, {});
-    const weather = await ctx.runQuery(internal.weather.read, {});
-    return {
-      ok: weather.hours.length > 0,
-      windRiskMph: weather.windRiskMph,
-      windHint: weather.windHint,
-      hours: weather.hours.slice(0, 6),
-      days: weather.days.map((day) => ({
-        date: day.date,
-        maxWindMph: day.maxWindMph ?? null,
-        maxGustMph: day.maxGustMph ?? null,
-        windRisk: day.windRisk,
-      })),
-      windAlerts: weather.windAlerts,
-      error: weather.error,
-    };
   },
 });
