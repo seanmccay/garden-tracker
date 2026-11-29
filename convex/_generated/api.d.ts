@@ -3,7 +3,6 @@ import type * as checklist from "../checklist.js";
 import type * as crops from "../crops.js";
 import type * as packets from "../packets.js";
 import type * as seed from "../seed.js";
-import type * as smokeCheck from "../smokeCheck.js";
 import type * as snapshot from "../snapshot.js";
 import type * as summary from "../summary.js";
 import type * as tasks from "../tasks.js";
@@ -15,7 +14,6 @@ declare const fullApi: ApiFromModules<{
   crops: typeof crops;
   packets: typeof packets;
   seed: typeof seed;
-  smokeCheck: typeof smokeCheck;
   snapshot: typeof snapshot;
   summary: typeof summary;
   tasks: typeof tasks;

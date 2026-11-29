@@ -1,3 +1,5 @@
+// Local curl smoke test. Needs a Convex key that can read env vars.
+// The production deploy key cannot (`deployment:env:view`).
 import { execFileSync } from "node:child_process";
 
 const base = "https://fine-gnat-433.convex.site";
