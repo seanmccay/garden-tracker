@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CROPS } from "./catalog";
-import { plantingBars, todayPercent, undatedWindow } from "./timeline";
+import { monthCovers, plantingBars, todayPercent, undatedWindow } from "./timeline";
 import { chicagoTime } from "./time";
 
 const bySlug = Object.fromEntries(CROPS.map((crop) => [crop.slug, plantingBars(crop)]));
@@ -28,5 +28,13 @@ describe("planting timeline", () => {
 
   it("places today on the November column", () => {
     expect(todayPercent(chicagoTime(2026, 11, 28, 12))).toBe(91);
+  });
+
+  it("maps the written month ranges onto calendar months", () => {
+    expect(monthCovers("Dec–Jan")).toEqual([12, 1]);
+    expect(monthCovers("February")).toEqual([2]);
+    expect(monthCovers("Mar–Apr")).toEqual([3, 4]);
+    expect(monthCovers("May–Jul")).toEqual([5, 6, 7]);
+    expect(monthCovers("Aug–Nov")).toEqual([8, 9, 10, 11]);
   });
 });

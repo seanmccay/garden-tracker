@@ -26,8 +26,8 @@
 //   Crop = { slug: string; name: string; kind: string; seasons: string[]; seasonLabel: string; startSeeds: string; plantOut: string; startWhere: string; soilTemp: string; tip: string; bars: Bar[]; undated: string }
 //   CheckItem = { key: string; title: string; done: boolean; sort: number }
 //   Rule = { id: string; title: string; detail: string }
-//   Month = { lead: string; title: string; detail: string }
-//   Guide = { site: string; checklist: CheckItem[]; rules: Rule[]; crops: Crop[]; months: Month[]; today: number }
+//   Month = { lead: string; title: string; detail: string; covers: number[] }
+//   Guide = { site: string; checklist: CheckItem[]; rules: Rule[]; crops: Crop[]; months: Month[]; today: number; month: number }
 //   Snapshot = { week: Week; packets: Packet[]; trays: Tray[]; guide: Guide }
 
 /** Storage capabilities supplied by the host. Import these types; there are
@@ -288,30 +288,31 @@ type T15 = T13[];
 type T16 = { "slug": T4; "name": T4; "kind": T4; "seasons": T14; "seasonLabel": T4; "startSeeds": T4; "plantOut": T4; "startWhere": T4; "soilTemp": T4; "tip": T4; "bars": T15; "undated": T4; };
 type T17 = { "key": T4; "title": T4; "done": T3; "sort": T0; };
 type T18 = { "id": T4; "title": T4; "detail": T4; };
-type T19 = { "lead": T4; "title": T4; "detail": T4; };
-type T20 = T17[];
-type T21 = T18[];
-type T22 = T16[];
-type T23 = T19[];
-type T24 = { "site": T4; "checklist": T20; "rules": T21; "crops": T22; "months": T23; "today": T0; };
-type T25 = T11[];
-type T26 = T12[];
-type T27 = { "week": T10; "packets": T25; "trays": T26; "guide": T24; };
-type T28 = { "id": T4; "slug": T4; };
-type T29 = { "id": T0; "name": T4; "url": T4; "tab": T4; "params": T28; "fragment": T4; };
-type T30 = T29[];
-type T31 = { "name": T4; "stack": T30; };
-type T32 = T31[];
-type T33 = { "tab": T4; "tabs": T32; "next": T0; };
-type T34 = T5 | null;
+type T19 = T0[];
+type T20 = { "lead": T4; "title": T4; "detail": T4; "covers": T19; };
+type T21 = T17[];
+type T22 = T18[];
+type T23 = T16[];
+type T24 = T20[];
+type T25 = { "site": T4; "checklist": T21; "rules": T22; "crops": T23; "months": T24; "today": T0; "month": T0; };
+type T26 = T11[];
+type T27 = T12[];
+type T28 = { "week": T10; "packets": T26; "trays": T27; "guide": T25; };
+type T29 = { "id": T4; "slug": T4; };
+type T30 = { "id": T0; "name": T4; "url": T4; "tab": T4; "params": T29; "fragment": T4; };
+type T31 = T30[];
+type T32 = { "name": T4; "stack": T31; };
+type T33 = T32[];
+type T34 = { "tab": T4; "tabs": T33; "next": T0; };
+type T35 = T5 | null;
 
 /** Sources called by compiled mutation sends. */
 export type MutationSource = "addTask" | "logTemp" | "removePacket" | "removeTray" | "savePacket" | "saveTray" | "setCheck" | "setCue" | "setStatus";
 
 export interface SourceMap {
   "addTask": { args: [T4, T0]; result: T5 };
-  "blank": { args: []; result: T27 };
-  "loadGarden": { args: [T0]; result: T27 };
+  "blank": { args: []; result: T28 };
+  "loadGarden": { args: [T0]; result: T28 };
   "logTemp": { args: [T0, T0]; result: T5 };
   "removePacket": { args: [T4]; result: T5 };
   "removeTray": { args: [T4]; result: T5 };
@@ -391,7 +392,7 @@ export type TypeScriptSource = Source;
 export type TypeScriptSources = Pick<Sources, TypeScriptSource>;
 export type TypeScriptAnswer = <S extends TypeScriptSource>(source: S, args: Args<S>, store: Store, storage: Storage, native?: NativeModule | null) => Result<S> | Promise<Result<S>>;
 /** A colour token of the app's design, by its name (LLP 1121 D12). */
-export type ColorToken = "surface.canvas" | "surface.header" | "surface.sage" | "surface.card" | "surface.badge" | "surface.amber" | "surface.terra" | "line.sage" | "ink.forest" | "text.muted" | "ink.amber" | "ink.terra" | "ink.on-brand" | "bar.indoor" | "bar.direct" | "bar.transplant" | "ink.today";
+export type ColorToken = "surface.canvas" | "surface.header" | "surface.sage" | "surface.hover" | "surface.card" | "surface.badge" | "surface.amber" | "surface.terra" | "line.sage" | "ink.forest" | "text.muted" | "ink.amber" | "ink.terra" | "ink.on-brand" | "bar.indoor" | "bar.direct" | "bar.transplant" | "ink.today";
 /** An image, by the URL or asset an `image` node's `src` takes (LLP 1056 D9). */
 export type ImageHandle = string;
 /** The 2D context a surface draws with (LLP 1056 §3, stages 1 and 2). */

@@ -109,6 +109,7 @@ shape Month
   lead: string
   title: string
   detail: string
+  covers: number[]
 
 shape Guide
   site: string
@@ -117,6 +118,7 @@ shape Guide
   crops: Crop[]
   months: Month[]
   today: number
+  month: number
 
 shape Snapshot
   week: Week
@@ -142,6 +144,7 @@ fn statusFill(status: string): string = status == "low" ? "surface.amber" : stat
 fn statusInk(status: string): string = status == "low" ? "ink.amber" : status == "empty" or status == "used" or status == "failed" ? "ink.terra" : "ink.forest"
 fn readyOf(items: CheckItem[]): number = items.filter(item => item.done).length
 fn barFill(kind: string): string = kind == "indoor" ? "bar.indoor" : kind == "direct" ? "bar.direct" : "bar.transplant"
+fn monthLeft(month: number): number = (month - 1) * 100 / 12
 
 component Garden
   state tick = 0
@@ -165,10 +168,12 @@ component Garden
   state trayCells = "6"
   state traySprouted = "0"
   state trayNotes = ""
+  state monthPick = 0
   resource time = exactTime() as shape Time
   resource viewport = exactViewport() as shape Viewport
   resource garden = loadGarden() with (time.epochAtZero + tick) as shape Snapshot else blank()
   derive desktop = viewport.width >= 900
+  derive shownMonth = monthPick == 0 ? garden.guide.month : monthPick
   mutation cueSaved as shape Reply refreshes garden
   mutation taskSaved as shape Reply refreshes garden
   mutation added as shape Reply refreshes garden then afterTask
@@ -200,6 +205,8 @@ component Garden
     refresh garden
   action pick(name: string)
     nav = select(nav, name)
+  action pickMonth(month: number)
+    monthPick = month
   action back
     nav = back(nav)
   action follow(url: string)
@@ -403,7 +410,7 @@ component Garden
                   else if e.name == "inventory"
                     InventoryList(packets=shownPackets, trays=shownTrays, query=query, pending=pending(garden), deletePacket=deletePacket, deleteTray=deleteTray, openAddPacket=openAddPacket, search=search)
                   else
-                    GuideList(guide=garden.guide, crops=shownCrops, season=season, chooseSeason=chooseSeason, toggleCheck=toggleCheck, pending=pending(garden))
+                    GuideList(guide=garden.guide, crops=shownCrops, season=season, shownMonth=shownMonth, chooseSeason=chooseSeason, pickMonth=pickMonth, toggleCheck=toggleCheck, pending=pending(garden))
               if e.name == "packet" or e.name == "tray" or e.name == "crop" or e.name == "rule"
                 column navigationKey=`${e.id}` navigationScroll=`detail-${e.id}` position="absolute" inset=0
                   display="flex" flex-direction="column" background-color="surface.canvas"
@@ -451,21 +458,9 @@ component Garden
       row role="tablist" testId="tabs" background-color="surface.card" gap=4
         position=(desktop ? "absolute" : "relative") top=(desktop ? "0px" : "auto") bottom=(desktop ? "0px" : "auto") left=(desktop ? "0px" : "auto") width=(desktop ? "88px" : "auto") box-sizing="border-box"
         flex-direction=(desktop ? "column" : "row") align-items="stretch" justify-content="flex-start" padding=(desktop ? "16px 6px" : "6px 8px 10px")
-        button role="tab" appearance="none" aria-controls="panel-week" aria-selected=(nav.tab == "week") press=pick("week") testId="tab-week" flex=(desktop ? "none" : "1")
-          column align-items="center" gap=2
-            row border-radius=16 padding="6px 16px" background-color=(nav.tab == "week" ? "surface.sage" : "surface.card")
-              image "symbol:icon.calendar" color=(nav.tab == "week" ? "ink.forest" : "text.muted") aria-hidden=true
-            text "This Week" font="-exact-caption1" color=(nav.tab == "week" ? "ink.forest" : "text.muted")
-        button role="tab" appearance="none" aria-controls="panel-inventory" aria-selected=(nav.tab == "inventory") press=pick("inventory") testId="tab-inventory" flex=(desktop ? "none" : "1")
-          column align-items="center" gap=2
-            row border-radius=16 padding="6px 16px" background-color=(nav.tab == "inventory" ? "surface.sage" : "surface.card")
-              image "symbol:icon.seedling" color=(nav.tab == "inventory" ? "ink.forest" : "text.muted") aria-hidden=true
-            text "Seeds" font="-exact-caption1" color=(nav.tab == "inventory" ? "ink.forest" : "text.muted")
-        button role="tab" appearance="none" aria-controls="panel-guide" aria-selected=(nav.tab == "guide") press=pick("guide") testId="tab-guide" flex=(desktop ? "none" : "1")
-          column align-items="center" gap=2
-            row border-radius=16 padding="6px 16px" background-color=(nav.tab == "guide" ? "surface.sage" : "surface.card")
-              image "symbol:icon.book" color=(nav.tab == "guide" ? "ink.forest" : "text.muted") aria-hidden=true
-            text "Guide" font="-exact-caption1" color=(nav.tab == "guide" ? "ink.forest" : "text.muted")
+        TabButton(name="week", label="This Week", icon="symbol:icon.calendar", selected=(nav.tab == "week"), desktop=desktop, pick=pick)
+        TabButton(name="inventory", label="Seeds", icon="symbol:icon.seedling", selected=(nav.tab == "inventory"), desktop=desktop, pick=pick)
+        TabButton(name="guide", label="Guide", icon="symbol:icon.book", selected=(nav.tab == "guide"), desktop=desktop, pick=pick)
       column id="add-menu" popover="auto" role="menu" background-color="surface.card" border-radius=16 padding=8 gap=4
         button press=openAddPacket popovertarget="add-menu" popovertargetaction="hide" testId="choose-packet"
           text "Add packet"
@@ -483,6 +478,41 @@ component Garden
           text "Delete"
         button commandfor="remove-tray" command="close" testId="remove-tray-cancel"
           text "Cancel"
+
+component TabButton
+  props
+    name: string
+    label: string
+    icon: string
+    selected: bool
+    desktop: bool
+    pick: action
+  view
+    button role="tab" appearance="none" aria-controls=`panel-${name}` aria-selected=selected press=pick(name) testId=`tab-${name}` flex=(desktop ? "none" : "1") background-color="surface.card" border-radius=12 padding=2 transition="background-color 150ms ease"
+      :hover
+        background-color="surface.card"
+      :focus-visible
+        box-shadow="0 0 0 2px ink.forest"
+      column align-items="center" gap=2
+        row border-radius=16 padding="6px 16px" background-color=(selected ? "surface.sage" : "surface.card") transition="background-color 150ms ease"
+          :hover
+            background-color="surface.hover"
+          image icon color=(selected ? "ink.forest" : "text.muted") aria-hidden=true
+        text label font="-exact-caption1" color=(selected ? "ink.forest" : "text.muted")
+
+component MonthChip
+  props
+    n: number
+    label: string
+    selected: bool
+    pickMonth: action
+  view
+    button appearance="none" flex=1 press=pickMonth(n) testId=`month-${n}` aria-pressed=selected border-radius=8 padding="4px 0" background-color=(selected ? "surface.sage" : "transparent") transition="background-color 150ms ease"
+      :hover
+        background-color="surface.hover"
+      :focus-visible
+        box-shadow="0 0 0 2px ink.forest"
+      text label font="-exact-caption2" color=(selected ? "ink.forest" : "text.muted")
 
 component IconBadge
   props
@@ -621,17 +651,60 @@ component GuideList
     guide: Guide
     crops: Crop[]
     season: string
+    shownMonth: number
     chooseSeason: action
+    pickMonth: action
     toggleCheck: action
     pending: bool
   view
     scroll id="guide-list" flex=1 min-height=0
       column padding=16 gap=16
-        column background-color="surface.sage" border-radius=28 padding=18 gap=8
-          row background-color="surface.card" border-radius=999 padding="4px 10px" align-self="flex-start"
-            text "Zone 8b/9a" font="-exact-caption1" color="ink.forest"
-          text "Hill Country garden" font="-exact-title2" color="ink.forest"
-          text guide.site font="-exact-subheadline" color="text.muted"
+        column gap=10 background-color="surface.card" border-radius=24 padding=16
+          text "Planting year" font="-exact-title3" color="ink.forest"
+          row gap=8 flex-wrap="wrap"
+            row align-items="center" gap=6
+              row width=14 height=8 border-radius=4 background-color="bar.indoor"
+              text "Start indoors" font="-exact-caption1" color="text.muted"
+            row align-items="center" gap=6
+              row width=14 height=8 border-radius=4 background-color="bar.direct"
+              text "Sow outside" font="-exact-caption1" color="text.muted"
+            row align-items="center" gap=6
+              row width=14 height=8 border-radius=4 background-color="bar.transplant"
+              text "Transplant" font="-exact-caption1" color="text.muted"
+          row overflow-x="auto" width="100%" testId="timeline"
+            column min-width="40rem" width="100%" gap=4
+              row align-items="flex-end" gap=8
+                row width="8.5rem" min-width="8.5rem"
+                row flex=1 position="relative"
+                  MonthChip(n=1, label="Jan", selected=(shownMonth == 1), pickMonth=pickMonth)
+                  MonthChip(n=2, label="Feb", selected=(shownMonth == 2), pickMonth=pickMonth)
+                  MonthChip(n=3, label="Mar", selected=(shownMonth == 3), pickMonth=pickMonth)
+                  MonthChip(n=4, label="Apr", selected=(shownMonth == 4), pickMonth=pickMonth)
+                  MonthChip(n=5, label="May", selected=(shownMonth == 5), pickMonth=pickMonth)
+                  MonthChip(n=6, label="Jun", selected=(shownMonth == 6), pickMonth=pickMonth)
+                  MonthChip(n=7, label="Jul", selected=(shownMonth == 7), pickMonth=pickMonth)
+                  MonthChip(n=8, label="Aug", selected=(shownMonth == 8), pickMonth=pickMonth)
+                  MonthChip(n=9, label="Sep", selected=(shownMonth == 9), pickMonth=pickMonth)
+                  MonthChip(n=10, label="Oct", selected=(shownMonth == 10), pickMonth=pickMonth)
+                  MonthChip(n=11, label="Nov", selected=(shownMonth == 11), pickMonth=pickMonth)
+                  MonthChip(n=12, label="Dec", selected=(shownMonth == 12), pickMonth=pickMonth)
+                  text "Today" position="absolute" left=`${guide.today}%` bottom=0 font="-exact-caption2" color="ink.today"
+              for crop in guide.crops key=crop.slug
+                link href=path("crop", crop.slug) testId=`timeline-${crop.slug}`
+                  row align-items="center" gap=8 min-height=28
+                    text crop.name width="8.5rem" min-width="8.5rem" font="-exact-footnote" color="ink.forest"
+                    row flex=1 min-width=0 height=22 position="relative" background-color="surface.badge" border-radius=6
+                      row position="absolute" top=0 bottom=0 left=`${monthLeft(shownMonth)}%` width="8.333%" background-color="surface.sage"
+                      if crop.undated != ""
+                        text crop.undated font="-exact-caption2" color="text.muted" padding="2px 8px"
+                      for bar in crop.bars key=`${crop.slug}-${bar.kind}-${bar.left}`
+                        row position="absolute" top=6 height=10 left=`${bar.left}%` width=`${bar.width}%` background-color=barFill(bar.kind) border-radius=4
+                      row position="absolute" top=0 bottom=0 left=`${guide.today}%` width=3 background-color="ink.today"
+          for note in guide.months.filter(m => m.covers.includes(shownMonth)) key=note.lead
+            column gap=4 testId="month-note"
+              text note.lead font="-exact-caption1" color="text.muted"
+              text note.title color="ink.forest"
+              text note.detail font="-exact-footnote" color="text.muted"
         column background-color="surface.card" border-radius=24 padding=16 gap=12
           row align-items="center" gap=8
             text "Setup" font="-exact-title3" color="ink.forest" flex=1
@@ -642,7 +715,6 @@ component GuideList
               input type="checkbox" accent-color="ink.forest" checked=item.done change=toggleCheck(item.key) aria-label=item.title testId=`check-${item.key}`
               IconBadge(icon=checkIcon(item.key), fill="surface.badge")
               text item.title flex=1 color="ink.forest"
-          text "Nothing was bought as of Nov 26, 2026." font="-exact-footnote" color="text.muted"
         column gap=10
           text "Keep the pop-up from cooking seedlings" font="-exact-title3" color="ink.forest"
           for rule in guide.rules key=rule.id
@@ -652,47 +724,6 @@ component GuideList
                   text rule.id font="-exact-headline" color="ink.forest"
                 text rule.title flex=1 color="ink.forest"
                 IconBadge(icon=ruleIcon(rule.id), fill="surface.badge")
-        column gap=10 background-color="surface.card" border-radius=24 padding=16
-          text "Planting year" font="-exact-title3" color="ink.forest"
-          row gap=8 flex-wrap="wrap"
-            row align-items="center" gap=6
-              row width=14 height=8 border-radius=4 background-color="bar.indoor"
-              text "Start indoors" font="-exact-caption1" color="text.muted"
-            row align-items="center" gap=6
-              row width=14 height=8 border-radius=4 background-color="bar.direct"
-              text "Direct sow" font="-exact-caption1" color="text.muted"
-            row align-items="center" gap=6
-              row width=14 height=8 border-radius=4 background-color="bar.transplant"
-              text "Transplant" font="-exact-caption1" color="text.muted"
-          text "Harvest dates are not in the crop list." font="-exact-footnote" color="text.muted"
-          row overflow-x="auto" width="100%" testId="timeline"
-            column min-width="40rem" width="100%" gap=4
-              row align-items="flex-end" gap=8
-                row width="8.5rem" min-width="8.5rem"
-                row flex=1 position="relative"
-                  text "Jan" flex=1 font="-exact-caption2" color="text.muted"
-                  text "Feb" flex=1 font="-exact-caption2" color="text.muted"
-                  text "Mar" flex=1 font="-exact-caption2" color="text.muted"
-                  text "Apr" flex=1 font="-exact-caption2" color="text.muted"
-                  text "May" flex=1 font="-exact-caption2" color="text.muted"
-                  text "Jun" flex=1 font="-exact-caption2" color="text.muted"
-                  text "Jul" flex=1 font="-exact-caption2" color="text.muted"
-                  text "Aug" flex=1 font="-exact-caption2" color="text.muted"
-                  text "Sep" flex=1 font="-exact-caption2" color="text.muted"
-                  text "Oct" flex=1 font="-exact-caption2" color="text.muted"
-                  text "Nov" flex=1 font="-exact-caption2" color="text.muted"
-                  text "Dec" flex=1 font="-exact-caption2" color="text.muted"
-                  text "Today" position="absolute" left=`${guide.today}%` bottom=0 font="-exact-caption2" color="ink.today"
-              for crop in guide.crops key=crop.slug
-                link href=path("crop", crop.slug) testId=`timeline-${crop.slug}`
-                  row align-items="center" gap=8 min-height=28
-                    text crop.name width="8.5rem" min-width="8.5rem" font="-exact-footnote" color="ink.forest"
-                    row flex=1 min-width=0 height=22 position="relative" background-color="surface.badge" border-radius=6
-                      if crop.undated != ""
-                        text crop.undated font="-exact-caption2" color="text.muted" padding="2px 8px"
-                      for bar in crop.bars key=`${crop.slug}-${bar.kind}-${bar.left}`
-                        row position="absolute" top=6 height=10 left=`${bar.left}%` width=`${bar.width}%` background-color=barFill(bar.kind) border-radius=4
-                      row position="absolute" top=0 bottom=0 left=`${guide.today}%` width=3 background-color="ink.today"
         column gap=10
           text "Crops" font="-exact-title3" color="ink.forest"
           row testId="season" role="group" aria-label="Season" gap=8 flex-wrap="wrap"
@@ -716,13 +747,11 @@ component GuideList
                   text crop.seasonLabel font="-exact-footnote" color="text.muted"
                 row background-color="surface.sage" border-radius=999 padding="4px 10px"
                   text crop.soilTemp font="-exact-caption1" color="ink.forest"
-        column gap=10
-          text "Month by month" font="-exact-title3" color="ink.forest"
-          for month in guide.months key=month.lead
-            column background-color="surface.card" border-radius=20 padding=16 gap=4
-              text month.lead font="-exact-caption1" color="text.muted"
-              text month.title color="ink.forest"
-              text month.detail font="-exact-footnote" color="text.muted"
+        column background-color="surface.sage" border-radius=28 padding=18 gap=8
+          row background-color="surface.card" border-radius=999 padding="4px 10px" align-self="flex-start"
+            text "Zone 8b/9a" font="-exact-caption1" color="ink.forest"
+          text "Hill Country garden" font="-exact-title2" color="ink.forest"
+          text guide.site font="-exact-subheadline" color="text.muted"
 
 component Detail
   props

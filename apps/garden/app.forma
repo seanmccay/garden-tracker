@@ -4,6 +4,7 @@ theme
   surface.canvas = light-dark(#F3F7F0, #17211B)
   surface.header = light-dark(#DCECD4, #24352B)
   surface.sage = light-dark(#E4F1DD, #2A3B31)
+  surface.hover = light-dark(#F3F8EE, #27342D)
   surface.card = light-dark(#FFFFFF, #24302A)
   surface.badge = light-dark(#E7F3E1, #314238)
   surface.amber = light-dark(#FDF3D7, #3A3018)

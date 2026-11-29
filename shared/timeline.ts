@@ -73,6 +73,46 @@ export function undatedWindow(crop: Crop): string {
   return plantingBars(crop).length === 0 ? crop.plantOut : "";
 }
 
+const MONTH_NUMBER: Record<string, number> = {
+  jan: 1,
+  january: 1,
+  feb: 2,
+  february: 2,
+  mar: 3,
+  march: 3,
+  apr: 4,
+  april: 4,
+  may: 5,
+  jun: 6,
+  june: 6,
+  jul: 7,
+  july: 7,
+  aug: 8,
+  august: 8,
+  sep: 9,
+  september: 9,
+  oct: 10,
+  october: 10,
+  nov: 11,
+  november: 11,
+  dec: 12,
+  december: 12,
+};
+
+export function monthCovers(lead: string): number[] {
+  const [from, to] = lead.split("–").map((part) => MONTH_NUMBER[part.trim().toLowerCase()] ?? 0);
+  const end = to || from;
+  if (!from || !end) return [];
+  const covers: number[] = [];
+  let month = from;
+  while (covers.length < 12) {
+    covers.push(month);
+    if (month === end) break;
+    month = month === 12 ? 1 : month + 1;
+  }
+  return covers;
+}
+
 export function todayPercent(now: number): number {
   const parts = chicagoParts(now);
   const month = parts.month - 1;
