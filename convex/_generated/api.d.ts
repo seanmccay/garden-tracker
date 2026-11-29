@@ -6,6 +6,7 @@ import type * as plan from "../plan.js";
 import type * as reference from "../reference.js";
 import type * as seed from "../seed.js";
 import type * as settings from "../settings.js";
+import type * as smokeCheck from "../smokeCheck.js";
 import type * as snapshot from "../snapshot.js";
 import type * as summary from "../summary.js";
 import type * as supplies from "../supplies.js";
@@ -22,6 +23,7 @@ declare const fullApi: ApiFromModules<{
   reference: typeof reference;
   seed: typeof seed;
   settings: typeof settings;
+  smokeCheck: typeof smokeCheck;
   snapshot: typeof snapshot;
   summary: typeof summary;
   supplies: typeof supplies;

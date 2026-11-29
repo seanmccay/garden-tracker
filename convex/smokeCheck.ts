@@ -6,7 +6,7 @@ const base = "https://fine-gnat-433.convex.site";
 
 export const prod = action({
   args: {},
-  handler: async (ctx) => {
+  handler: async (ctx): Promise<Record<string, unknown>> => {
     const auth = (process.env.SPROUT_API_TOKEN ?? "").replace(/\s+/g, "").replace(/^"|"$/g, "");
     if (auth === "") return { ok: false, error: "missing token" };
     async function hit(method: string, path: string, body?: unknown) {
@@ -55,11 +55,11 @@ export const prod = action({
 
 export const restore = action({
   args: {},
-  handler: async (ctx) => {
+  handler: async (ctx): Promise<{ ok: boolean }> => {
     const february = MONTHS.find((month) => month.lead === "February");
     if (!february) return { ok: false };
     await ctx.runMutation(internal.reference.resetMonth, { lead: "February", detail: february.detail });
-    const row = await ctx.runQuery(internal.reference.month, { lead: "February" });
+    const row: { detail: string } = await ctx.runQuery(internal.reference.month, { lead: "February" });
     return { ok: row.detail === february.detail };
   },
 });
