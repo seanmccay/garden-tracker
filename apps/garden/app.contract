@@ -48,6 +48,7 @@ shape Week
   cues: Cue[]
   today: Task[]
   upcoming: Task[]
+  weatherLine: string
 
 shape Packet
   id: string
@@ -120,11 +121,18 @@ shape Guide
   today: number
   month: number
 
+shape Supply
+  id: string
+  title: string
+  detail: string
+  status: string
+
 shape Snapshot
   week: Week
   packets: Packet[]
   trays: Tray[]
   guide: Guide
+  supplies: Supply[]
 
 fn amount(s: string): number = match parseNumber(s) { case some(n) => n, case none => -1 }
 fn whole(s: string): bool = amount(s) >= 0 and amount(s) == round(amount(s))
@@ -408,7 +416,7 @@ component Garden
                   else if e.name == "week"
                     WeekList(garden=garden, toggleCue=toggleCue, setTask=setTask, skipTask=skipTask, openTemp=openTemp)
                   else if e.name == "inventory"
-                    InventoryList(packets=shownPackets, trays=shownTrays, query=query, pending=pending(garden), deletePacket=deletePacket, deleteTray=deleteTray, openAddPacket=openAddPacket, search=search)
+                    InventoryList(packets=shownPackets, trays=shownTrays, supplies=garden.supplies, query=query, pending=pending(garden), deletePacket=deletePacket, deleteTray=deleteTray, openAddPacket=openAddPacket, search=search)
                   else
                     GuideList(guide=garden.guide, crops=shownCrops, season=season, shownMonth=shownMonth, chooseSeason=chooseSeason, pickMonth=pickMonth, toggleCheck=toggleCheck, pending=pending(garden))
               if e.name == "packet" or e.name == "tray" or e.name == "crop" or e.name == "rule"
@@ -538,6 +546,8 @@ component WeekList
             column flex=1 min-width=0 gap=2
               text "Pop-up greenhouse" font="-exact-title3" color="ink.forest"
               text "Unzip it, shade it, and trust the thermometer." font="-exact-footnote" color="text.muted"
+              if garden.week.weatherLine != ""
+                text garden.week.weatherLine font="-exact-footnote" color="ink.forest" testId="weather-line"
           for cue in garden.week.cues.filter(c => c.visible) key=cue.key
             row background-color="surface.card" border-radius=18 padding=12 gap=10 align-items="center"
               input type="checkbox" accent-color="ink.forest" checked=(cue.state == "done") change=toggleCue(cue.key) aria-label=cue.title testId=`cue-${cue.key}`
@@ -592,6 +602,7 @@ component InventoryList
   props
     packets: Packet[]
     trays: Tray[]
+    supplies: Supply[]
     query: string
     pending: bool
     deletePacket: action
@@ -645,6 +656,16 @@ component InventoryList
                       text `${t.sproutedCount}/${t.cellCount} sprouted` font="-exact-footnote" color="text.muted"
                     row background-color=statusFill(t.status) border-radius=999 padding="4px 10px"
                       text t.statusLabel font="-exact-caption1" color=statusInk(t.status)
+          if supplies.length > 0
+            column gap=10 testId="supplies"
+              text "Supplies" font="-exact-title3" color="ink.forest"
+              for item in supplies key=item.id
+                row background-color="surface.card" border-radius=20 padding=14 gap=12 align-items="center" width="100%" box-sizing="border-box"
+                  column flex=1 min-width=0 gap=2
+                    text item.title color="ink.forest"
+                    if item.detail != ""
+                      text item.detail font="-exact-footnote" color="text.muted"
+                  text item.status font="-exact-caption1" color="ink.forest"
 
 component GuideList
   props

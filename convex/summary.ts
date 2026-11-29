@@ -4,6 +4,7 @@ import { MONTHS, REMINDERS } from "../shared/catalog";
 import { httpWeek, tempHint } from "../shared/garden";
 import { monthCovers } from "../shared/timeline";
 import { chicagoParts, weekSubtitle } from "../shared/time";
+import { planPackets, upcomingStarts } from "../shared/plan";
 import { trayJson } from "./docs";
 import { readTasks } from "./tasks";
 
@@ -34,9 +35,36 @@ export const load = internalQuery({
       .sort((a, b) => b.dueAt - a.dueAt)[0];
     const tempF = latest?.tempF ?? null;
     const parts = chicagoParts(args.now);
-    const month = MONTHS.find((item) => monthCovers(item.lead).includes(parts.month)) ?? null;
-    const sowThisMonth = REMINDERS.filter((item) => item.month === parts.month && item.type === "sow");
-    const plantThisMonth = REMINDERS.filter((item) => item.month === parts.month && item.type === "transplant");
+    const storedReminders = await ctx.db.query("reminders").collect();
+    const reminders = storedReminders.length === 0 ? REMINDERS : storedReminders;
+    const sowThisMonth = reminders.filter((item) => item.month === parts.month && item.type === "sow");
+    const plantThisMonth = reminders.filter((item) => item.month === parts.month && item.type === "transplant");
+    const storedMonths = await ctx.db.query("monthNotes").withIndex("by_sort").collect();
+    const monthNotes = storedMonths.length === 0 ? MONTHS : storedMonths;
+    const month = monthNotes.find((item) => monthCovers(item.lead).includes(parts.month)) ?? null;
+    const crops = await ctx.db.query("crops").collect();
+    const packetRows = await ctx.db.query("packets").collect();
+    const starts = upcomingStarts(
+      planPackets(
+        packetRows.map((row) => ({ id: row._id, cropSlug: row.cropSlug, variety: row.variety ?? null, status: row.status })),
+        crops,
+        args.now,
+      ),
+      args.now,
+    );
+    const cached = await ctx.db.query("weather").withIndex("by_key", (q) => q.eq("key", "garden")).unique();
+    const weather = cached
+      ? {
+          fetchedAt: cached.fetchedAt || null,
+          lat: cached.lat,
+          lon: cached.lon,
+          days: cached.days,
+          frost: cached.days.filter((day) => day.frost),
+          heat: cached.days.filter((day) => day.heat),
+          alerts: cached.alerts,
+          error: cached.error ?? null,
+        }
+      : { fetchedAt: null, lat: null, lon: null, days: [], frost: [], heat: [], alerts: [], error: null };
     return {
       now: args.now,
       timeZone: "America/Chicago",
@@ -60,6 +88,8 @@ export const load = internalQuery({
       month,
       sowThisMonth,
       plantThisMonth,
+      starts,
+      weather,
     };
   },
 });

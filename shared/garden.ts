@@ -1,4 +1,4 @@
-import { CHECKLIST, CROPS, MONTHS, REMINDERS, RULES, SITE, type Crop, type Season } from "./catalog";
+import { CHECKLIST, CROPS, MONTHS, REMINDERS, RULES, SITE, type Crop, type Reminder, type Rule, type Season } from "./catalog";
 import { monthCovers, plantingBars, todayPercent, undatedWindow, type PlantBar } from "./timeline";
 import { chicagoParts, chicagoTime, dayEnd, dayStart, dueLabel, inShadeSeason, monthDay, sameDay, shadeWindow, weekBounds, weekSubtitle } from "./time";
 
@@ -83,6 +83,7 @@ export type WeekView = {
   cues: CueView[];
   today: TaskView[];
   upcoming: TaskView[];
+  weatherLine: string;
 };
 
 export type PacketView = {
@@ -145,11 +146,18 @@ export type MonthView = {
 export type GuideView = {
   site: string;
   checklist: CheckView[];
-  rules: typeof RULES;
+  rules: Rule[];
   crops: CropView[];
   months: MonthView[];
   today: number;
   month: number;
+};
+
+export type SupplyView = {
+  id: string;
+  title: string;
+  detail: string;
+  status: string;
 };
 
 export type Snapshot = {
@@ -157,6 +165,7 @@ export type Snapshot = {
   packets: PacketView[];
   trays: TrayView[];
   guide: GuideView;
+  supplies: SupplyView[];
 };
 
 export type DesiredTask = {
@@ -366,10 +375,11 @@ export function appWeek(tasks: PlainTask[], now: number): WeekView {
     cues: [cueView("unzip", http.cues.unzip), cueView("shade", http.cues.shade), cueView("frostZip", http.cues.frostZip)],
     today: rows.filter((task) => task.dueAt <= endToday).sort(byDue).map((task) => taskView(task, now)),
     upcoming: rows.filter((task) => task.dueAt > endToday).sort(byDue).map((task) => taskView(task, now)),
+    weatherLine: "",
   };
 }
 
-export function desiredSystemTasks(now: number): DesiredTask[] {
+export function desiredSystemTasks(now: number, reminders: Reminder[] = REMINDERS): DesiredTask[] {
   const desired: DesiredTask[] = [
     { type: "unzip", title: UNZIP.title, dueAt: dayStart(now), cropSlug: null },
   ];
@@ -378,7 +388,7 @@ export function desiredSystemTasks(now: number): DesiredTask[] {
   }
   const bounds = weekBounds(now);
   const year = chicagoParts(now).year;
-  for (const reminder of REMINDERS) {
+  for (const reminder of reminders) {
     const dueAt = chicagoTime(year, reminder.month, reminder.day);
     if (dueAt >= bounds.weekStart && dueAt <= bounds.weekEnd) {
       desired.push({ type: reminder.type, title: reminder.title, dueAt, cropSlug: reminder.slug });
@@ -387,8 +397,8 @@ export function desiredSystemTasks(now: number): DesiredTask[] {
   return desired;
 }
 
-export function tasksToInsert(existing: PlainTask[], now: number): DesiredTask[] {
-  return desiredSystemTasks(now).filter((desired) => !hasSystemTask(existing, desired, now));
+export function tasksToInsert(existing: PlainTask[], now: number, reminders?: Reminder[]): DesiredTask[] {
+  return desiredSystemTasks(now, reminders).filter((desired) => !hasSystemTask(existing, desired, now));
 }
 
 function hasSystemTask(existing: PlainTask[], desired: DesiredTask, now: number): boolean {
@@ -482,8 +492,8 @@ export function presentTray(tray: {
   };
 }
 
-export function presentCrops(): CropView[] {
-  return CROPS.map((crop) => ({
+export function presentCrop(crop: Crop): CropView {
+  return {
     slug: crop.slug,
     name: crop.name,
     kind: crop.kind,
@@ -496,16 +506,29 @@ export function presentCrops(): CropView[] {
     tip: crop.tip,
     bars: plantingBars(crop),
     undated: undatedWindow(crop),
-  }));
+  };
 }
 
-export function presentGuide(checks: CheckView[], now: number): GuideView {
+export function presentCrops(crops: Crop[] = CROPS): CropView[] {
+  return crops.map(presentCrop);
+}
+
+export type GuideSource = {
+  crops?: Crop[];
+  months?: { lead: string; title: string; detail: string }[];
+  rules?: Rule[];
+};
+
+export function presentGuide(checks: CheckView[], now: number, source?: GuideSource): GuideView {
+  const crops = source?.crops ?? CROPS;
+  const months = source?.months ?? MONTHS;
+  const rules = source?.rules ?? RULES;
   return {
     site: SITE,
     checklist: [...checks].sort((a, b) => a.sort - b.sort),
-    rules: RULES,
-    crops: presentCrops(),
-    months: MONTHS.map((month) => ({ ...month, covers: monthCovers(month.lead) })),
+    rules,
+    crops: presentCrops(crops),
+    months: months.map((month) => ({ ...month, covers: monthCovers(month.lead) })),
     today: todayPercent(now),
     month: chicagoParts(now).month,
   };
@@ -520,5 +543,6 @@ export function emptySnapshot(now: number): Snapshot {
       CHECKLIST.map((item) => ({ ...item, done: false })),
       now,
     ),
+    supplies: [],
   };
 }

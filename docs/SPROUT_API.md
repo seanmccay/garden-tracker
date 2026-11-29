@@ -19,7 +19,7 @@ curl -sS -H "Authorization: Bearer $SPROUT_API_TOKEN" \
   https://fine-gnat-433.convex.site/v1/summary
 ```
 
-That returns this week's tasks (and creates today's missing system tasks), active trays, the latest tray temperature, a heat warning, and what to sow or plant this month.
+That returns this week's tasks (and creates today's missing system tasks), active trays, the latest tray temperature, a heat warning, starts due in the next two weeks, the cached forecast, and what to sow or plant this month.
 
 Heat thresholds, fixed: at 85°F `warning` is `"shade"` and `hint` is `"Add shade, open more."` At 100°F `warning` is `"move"` and `hint` is `"Move trays out."`
 
@@ -38,18 +38,69 @@ curl -sS -H "Authorization: Bearer $SPROUT_API_TOKEN" \
   "https://fine-gnat-433.convex.site/v1/summary"
 ```
 
-`week.today` and `week.upcoming` are tasks. `week.cues` is unzip, shade, and frost. `trays` hides transplanted and failed trays. `temperature.f` is the latest `log_temp`, or null. `sowThisMonth` and `plantThisMonth` are the reminders for the current Chicago month. `month` is the matching note.
+`week.today` and `week.upcoming` are tasks. `week.cues` is unzip, shade, and frost. `trays` hides transplanted and failed trays. `temperature.f` is the latest `log_temp`, or null. `sowThisMonth` and `plantThisMonth` are the reminders for the current Chicago month. `month` is the matching note. `starts` is the next two weeks from `/v1/plan`. `weather.days` is the cached forecast; `weather.frost` is nights at or below 36°F and `weather.heat` is days at or above 85°F.
 
 `GET /v1/this-week` is the week window only. Optional `from` and `to` are Unix milliseconds.
 
-## Guide
+## Plan
 
-Reference copy. Rules, month notes, and reminders are not rows you can edit.
+After you POST a packet, ask when to start it. `in_stock` and `low` packets are included. `startAt` is the next date in the crop's existing window (indoor crops use `startSeeds`; direct sow and transplants use `plantOut`). `missing` lists crop fields that are still null. Do not guess those numbers; PATCH the crop when Shelby tells you.
+
+```sh
+curl -sS -H "Authorization: Bearer $SPROUT_API_TOKEN" \
+  https://fine-gnat-433.convex.site/v1/plan
+```
+
+Crop fields you can fill: `depth`, `germTemp`, `daysToGerminate`, `weeksIndoors`. Only cucumber has `weeksIndoors` (`"2–3"`, copied from its start line). The others are null.
+
+## Supplies
+
+`status` is `needed`, `ordered`, or `have`. Shoppy reads `?status=needed` and you or Shoppy PATCH it to `ordered`.
+
+```sh
+curl -sS -X POST -H "Authorization: Bearer $SPROUT_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Shade cloth clips","qty":8,"unit":"clips","idempotencyKey":"clips"}' \
+  https://fine-gnat-433.convex.site/v1/supplies
+```
+
+```sh
+curl -sS -X PATCH -H "Authorization: Bearer $SPROUT_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"status":"ordered"}' \
+  https://fine-gnat-433.convex.site/v1/supplies/SUPPLY_ID
+```
+
+DELETE uses `/v1/supplies/SUPPLY_ID`.
+
+## Guide
 
 ```sh
 curl -sS -H "Authorization: Bearer $SPROUT_API_TOKEN" \
   https://fine-gnat-433.convex.site/v1/guide
 ```
+
+Month notes, heat rules, and sow reminders are rows. An edit sets `edited` and the seed will not overwrite it. A deleted catalog row comes back on the next seed.
+
+```sh
+curl -sS -X PATCH -H "Authorization: Bearer $SPROUT_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"detail":"Harden seedlings on mild days."}' \
+  https://fine-gnat-433.convex.site/v1/months/February
+```
+
+`GET /v1/rules` and `GET /v1/reminders` work the same way. Reminder keys look like `tomato:sow:1:15`. POST a reminder with `slug`, `type` (`sow` or `transplant`), `month`, `day`, and `title`.
+
+## Weather
+
+`GET /v1/settings` is the point the forecast uses. Default `30.48, -98.15`. PATCH `{ "lat", "lon" }` to move it.
+
+```sh
+curl -sS -H "Authorization: Bearer $SPROUT_API_TOKEN" \
+  "https://fine-gnat-433.convex.site/v1/weather?refresh=1"
+```
+
+`days` are the next seven, with `highF`, `lowF`, `frost` (night at or below 36°F), and `heat` (day at or above 85°F). `alerts` are active NWS alerts. A failed fetch keeps the last `days` and sets `error`, with `fetchedAt` from the last success. An hourly cron refreshes the cache. `?refresh=1` fetches immediately.
 
 ## Crops
 

@@ -324,3 +324,66 @@ test("Sprout can discover the API, read today, and retry a write without duplica
   expect(missingField.status).toBe(400);
   expect(await missingField.json()).toEqual({ error: "quantity must be a whole number", field: "quantity" });
 });
+
+test("Sprout can plan a packet, keep a supply list, and edit a month note", async () => {
+  const t = garden();
+  await t.mutation(api.seed.run, {});
+  const cucumber = await (await t.fetch("/v1/crops/cucumber", { headers: auth() })).json();
+  expect(cucumber.weeksIndoors).toBe("2–3");
+  expect(cucumber.depth).toBeNull();
+  expect(cucumber.germTemp).toBeNull();
+  expect(cucumber.daysToGerminate).toBeNull();
+
+  const created = await t.fetch("/v1/packets", {
+    method: "POST",
+    headers: auth(),
+    body: JSON.stringify({ cropSlug: "tomato", quantity: 12, variety: "Plan", idempotencyKey: "plan-tomato" }),
+  });
+  const packet = await created.json();
+  const plan = await (await t.fetch(`/v1/plan?now=${JAN_15}`, { headers: auth() })).json();
+  const start = plan.starts.find((item: { packetId: string }) => item.packetId === packet.id);
+  expect(start).toMatchObject({ method: "indoor", cropSlug: "tomato", depth: null });
+  expect(typeof start.startAt).toBe("number");
+
+  const supply = await (
+    await t.fetch("/v1/supplies", {
+      method: "POST",
+      headers: auth(),
+      body: JSON.stringify({ title: "Shade cloth clips", qty: 8, unit: "clips", idempotencyKey: "clips" }),
+    })
+  ).json();
+  expect(supply).toMatchObject({ status: "needed", source: "sprout", replayed: false });
+  const again = await (
+    await t.fetch("/v1/supplies", {
+      method: "POST",
+      headers: auth(),
+      body: JSON.stringify({ title: "Shade cloth clips", qty: 1, idempotencyKey: "clips" }),
+    })
+  ).json();
+  expect(again).toMatchObject({ id: supply.id, qty: 8, replayed: true });
+  const ordered = await (
+    await t.fetch(`/v1/supplies/${supply.id}`, {
+      method: "PATCH",
+      headers: auth(),
+      body: JSON.stringify({ status: "ordered" }),
+    })
+  ).json();
+  expect(ordered.status).toBe("ordered");
+  const needed = await (await t.fetch("/v1/supplies?status=needed", { headers: auth() })).json();
+  expect(needed).toEqual([]);
+  expect((await t.fetch(`/v1/supplies/${supply.id}`, { method: "DELETE", headers: auth() })).status).toBe(200);
+
+  const patched = await t.fetch("/v1/months/February", {
+    method: "PATCH",
+    headers: auth(),
+    body: JSON.stringify({ detail: "Sprout rewrote February." }),
+  });
+  expect((await patched.json()).edited).toBe(true);
+  await t.mutation(api.seed.run, {});
+  const kept = await (await t.fetch("/v1/months/February", { headers: auth() })).json();
+  expect(kept.detail).toBe("Sprout rewrote February.");
+  const snap = await t.query(api.snapshot.load, { now: JAN_15 });
+  expect(snap.guide.months.find((month) => month.lead === "February")?.detail).toBe("Sprout rewrote February.");
+  expect(snap.week.weatherLine).toBe("");
+  expect(snap.supplies).toEqual([]);
+});

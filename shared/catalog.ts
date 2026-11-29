@@ -16,6 +16,10 @@ export type Crop = {
   startWhere: string;
   soilTemp: string;
   tip: string;
+  depth?: string;
+  germTemp?: string;
+  daysToGerminate?: number;
+  weeksIndoors?: string;
 };
 
 export type ChecklistSeed = {
@@ -109,6 +113,7 @@ export const CROPS: Crop[] = [
     kind: "veggie",
     seasons: ["spring", "fall"],
     startSeeds: "Optional 2–3 weeks indoors",
+    weeksIndoors: "2–3",
     plantOut: "Mar–May; mid-Aug–early Sep",
     startWhere: "Direct sow, or a short start in trays",
     soilTemp: "65–95°F",

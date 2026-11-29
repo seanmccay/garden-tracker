@@ -14,7 +14,7 @@ export const endpoints: Endpoint[] = [
   {
     method: "GET",
     path: "/v1/summary",
-    summary: "One call: this week's tasks, active trays, latest tray temperature and heat warning, and what to sow or plant this month. Creates today's missing system tasks.",
+    summary: "One call: this week's tasks, active trays, latest tray temperature, starts due in the next two weeks, cached weather, and what to sow or plant this month.",
     query: [{ name: "now", type: "number" }],
   },
   {
@@ -227,6 +227,144 @@ export const endpoints: Endpoint[] = [
     ],
   },
   { method: "DELETE", path: "/v1/checklist/{key}", summary: "Remove an item. A catalog key is restored the next time the app seeds." },
+  {
+    method: "GET",
+    path: "/v1/plan",
+    summary: "Next start date, method, and steps for every in-stock or low packet. Null crop fields are listed in missing.",
+    query: [{ name: "now", type: "number" }],
+  },
+  {
+    method: "GET",
+    path: "/v1/supplies",
+    summary: "Shopping list.",
+    query: [{ name: "status", type: "needed|ordered|have" }],
+  },
+  { method: "GET", path: "/v1/supplies/{id}", summary: "One supply." },
+  {
+    method: "POST",
+    path: "/v1/supplies",
+    summary: "Add a supply. status defaults to needed. source defaults to sprout.",
+    body: [
+      { name: "title", type: "string", required: true },
+      { name: "qty", type: "number", required: true },
+      { name: "unit", type: "string" },
+      { name: "notes", type: "string" },
+      { name: "url", type: "string" },
+      { name: "status", type: "needed|ordered|have" },
+      { name: "neededBy", type: "number" },
+      { name: "source", type: "string" },
+      { name: "idempotencyKey", type: "string" },
+    ],
+  },
+  {
+    method: "PATCH",
+    path: "/v1/supplies/{id}",
+    summary: "Update a supply. Shoppy sets status to ordered.",
+    body: [
+      { name: "title", type: "string" },
+      { name: "qty", type: "number" },
+      { name: "status", type: "needed|ordered|have" },
+      { name: "unit", type: "string|null" },
+      { name: "notes", type: "string|null" },
+      { name: "url", type: "string|null" },
+      { name: "neededBy", type: "number|null" },
+      { name: "source", type: "string|null" },
+    ],
+  },
+  { method: "DELETE", path: "/v1/supplies/{id}", summary: "Delete a supply." },
+  { method: "GET", path: "/v1/months", summary: "Month notes." },
+  { method: "GET", path: "/v1/months/{lead}", summary: "One month note. The lead is the label, such as February." },
+  {
+    method: "POST",
+    path: "/v1/months",
+    summary: "Add or replace a month note by lead. Marks it edited.",
+    body: [
+      { name: "lead", type: "string", required: true },
+      { name: "title", type: "string", required: true },
+      { name: "detail", type: "string", required: true },
+    ],
+  },
+  {
+    method: "PATCH",
+    path: "/v1/months/{lead}",
+    summary: "Edit a month note. Seed will not overwrite it.",
+    body: [
+      { name: "title", type: "string" },
+      { name: "detail", type: "string" },
+    ],
+  },
+  { method: "DELETE", path: "/v1/months/{lead}", summary: "Delete a month note. A catalog lead comes back on the next seed." },
+  { method: "GET", path: "/v1/rules", summary: "Heat rules." },
+  { method: "GET", path: "/v1/rules/{id}", summary: "One rule." },
+  {
+    method: "POST",
+    path: "/v1/rules",
+    summary: "Add a rule. The same id returns the existing rule.",
+    body: [
+      { name: "id", type: "string", required: true },
+      { name: "title", type: "string", required: true },
+      { name: "detail", type: "string", required: true },
+    ],
+  },
+  {
+    method: "PATCH",
+    path: "/v1/rules/{id}",
+    summary: "Edit a rule. Seed will not overwrite it.",
+    body: [
+      { name: "title", type: "string" },
+      { name: "detail", type: "string" },
+    ],
+  },
+  { method: "DELETE", path: "/v1/rules/{id}", summary: "Delete a rule." },
+  {
+    method: "GET",
+    path: "/v1/reminders",
+    summary: "Sow and transplant reminders.",
+    query: [
+      { name: "slug", type: "string" },
+      { name: "month", type: "number" },
+    ],
+  },
+  { method: "GET", path: "/v1/reminders/{key}", summary: "One reminder. key is slug:type:month:day." },
+  {
+    method: "POST",
+    path: "/v1/reminders",
+    summary: "Add a reminder. The same slug, type, and date returns the existing one.",
+    body: [
+      { name: "slug", type: "string", required: true },
+      { name: "type", type: "sow|transplant", required: true },
+      { name: "month", type: "number", required: true },
+      { name: "day", type: "number", required: true },
+      { name: "title", type: "string", required: true },
+    ],
+  },
+  {
+    method: "PATCH",
+    path: "/v1/reminders/{key}",
+    summary: "Edit a reminder title or date.",
+    body: [
+      { name: "title", type: "string" },
+      { name: "month", type: "number" },
+      { name: "day", type: "number" },
+    ],
+  },
+  { method: "DELETE", path: "/v1/reminders/{key}", summary: "Delete a reminder." },
+  { method: "GET", path: "/v1/settings", summary: "Garden latitude and longitude. Default 30.48, -98.15." },
+  {
+    method: "PATCH",
+    path: "/v1/settings",
+    summary: "Move the weather point.",
+    body: [
+      { name: "lat", type: "number", required: true },
+      { name: "lon", type: "number", required: true },
+    ],
+  },
+  {
+    method: "GET",
+    path: "/v1/weather",
+    summary: "Cached National Weather Service forecast. refresh=1 fetches again. A failed fetch keeps the last cache and sets error.",
+    query: [{ name: "refresh", type: "1" }],
+  },
 ];
 
 export function discovery() {

@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { internalMutation, internalQuery, mutation, type MutationCtx } from "./_generated/server";
+import { REMINDERS } from "../shared/catalog";
 import { httpWeek, tasksToInsert } from "../shared/garden";
 import { readTasks } from "./tasks";
 
@@ -18,7 +19,9 @@ export const ensureInternal = internalMutation({
 
 async function insertMissing(ctx: MutationCtx, now: number) {
   const existing = await readTasks(ctx);
-  const missing = tasksToInsert(existing, now);
+  const stored = await ctx.db.query("reminders").collect();
+  const reminders = stored.length === 0 ? REMINDERS : stored.map((row) => ({ slug: row.slug, type: row.type, month: row.month, day: row.day, title: row.title }));
+  const missing = tasksToInsert(existing, now, reminders);
   for (const task of missing) {
     await ctx.db.insert("tasks", {
       type: task.type,

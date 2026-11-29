@@ -19,7 +19,7 @@
 //   Reply = { ok: boolean; error: string }
 //   Cue = { key: string; state: string; title: string; detail: string; taskId: string; visible: boolean }
 //   Task = { id: string; title: string; subtitle: string; dueLabel: string; status: string }
-//   Week = { subtitle: string; tempLabel: string; tempHint: string; canLog: boolean; cues: Cue[]; today: Task[]; upcoming: Task[] }
+//   Week = { subtitle: string; tempLabel: string; tempHint: string; canLog: boolean; cues: Cue[]; today: Task[]; upcoming: Task[]; weatherLine: string }
 //   Packet = { id: string; cropSlug: string; cropName: string; title: string; subtitle: string; status: string; statusLabel: string; quantity: number; variety: string; notes: string }
 //   Tray = { id: string; name: string; cropSlug: string; cropName: string; location: string; locationLabel: string; status: string; statusLabel: string; cellCount: number; sproutedCount: number; plantedLabel: string; notes: string }
 //   Bar = { kind: string; left: number; width: number }
@@ -28,7 +28,8 @@
 //   Rule = { id: string; title: string; detail: string }
 //   Month = { lead: string; title: string; detail: string; covers: number[] }
 //   Guide = { site: string; checklist: CheckItem[]; rules: Rule[]; crops: Crop[]; months: Month[]; today: number; month: number }
-//   Snapshot = { week: Week; packets: Packet[]; trays: Tray[]; guide: Guide }
+//   Supply = { id: string; title: string; detail: string; status: string }
+//   Snapshot = { week: Week; packets: Packet[]; trays: Tray[]; guide: Guide; supplies: Supply[] }
 
 /** Storage capabilities supplied by the host. Import these types; there are
  * no ambient fs/sqlite globals and importing a type conveys no authority. */
@@ -279,7 +280,7 @@ type T6 = { "key": T4; "state": T4; "title": T4; "detail": T4; "taskId": T4; "vi
 type T7 = { "id": T4; "title": T4; "subtitle": T4; "dueLabel": T4; "status": T4; };
 type T8 = T6[];
 type T9 = T7[];
-type T10 = { "subtitle": T4; "tempLabel": T4; "tempHint": T4; "canLog": T3; "cues": T8; "today": T9; "upcoming": T9; };
+type T10 = { "subtitle": T4; "tempLabel": T4; "tempHint": T4; "canLog": T3; "cues": T8; "today": T9; "upcoming": T9; "weatherLine": T4; };
 type T11 = { "id": T4; "cropSlug": T4; "cropName": T4; "title": T4; "subtitle": T4; "status": T4; "statusLabel": T4; "quantity": T0; "variety": T4; "notes": T4; };
 type T12 = { "id": T4; "name": T4; "cropSlug": T4; "cropName": T4; "location": T4; "locationLabel": T4; "status": T4; "statusLabel": T4; "cellCount": T0; "sproutedCount": T0; "plantedLabel": T4; "notes": T4; };
 type T13 = { "kind": T4; "left": T0; "width": T0; };
@@ -297,7 +298,9 @@ type T24 = T20[];
 type T25 = { "site": T4; "checklist": T21; "rules": T22; "crops": T23; "months": T24; "today": T0; "month": T0; };
 type T26 = T11[];
 type T27 = T12[];
-type T28 = { "week": T10; "packets": T26; "trays": T27; "guide": T25; };
+type T36 = { "id": T4; "title": T4; "detail": T4; "status": T4; };
+type T37 = T36[];
+type T28 = { "week": T10; "packets": T26; "trays": T27; "guide": T25; "supplies": T37; };
 type T29 = { "id": T4; "slug": T4; };
 type T30 = { "id": T0; "name": T4; "url": T4; "tab": T4; "params": T29; "fragment": T4; };
 type T31 = T30[];

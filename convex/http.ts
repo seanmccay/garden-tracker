@@ -40,6 +40,20 @@ async function dispatch(ctx: ActionCtx, request: Request): Promise<Response> {
     if (method === "GET" && parts[1] === "guide" && parts.length === 2) {
       return json(await ctx.runQuery(internal.crops.guideInternal, {}));
     }
+    if (method === "GET" && parts[1] === "plan" && parts.length === 2) {
+      const now = numberParam(url, "now");
+      if (now === "bad") return problem("now must be a number", "now");
+      return json(await ctx.runQuery(internal.plan.load, { now: now ?? Date.now() }));
+    }
+    if (parts[1] === "supplies") return await supplies(ctx, method, parts, request);
+    if (parts[1] === "months") return await months(ctx, method, parts, request);
+    if (parts[1] === "rules") return await rules(ctx, method, parts, request);
+    if (parts[1] === "reminders") return await reminders(ctx, method, parts, request);
+    if (parts[1] === "settings" && parts.length === 2) return await settings(ctx, method, request);
+    if (parts[1] === "weather" && method === "GET" && parts.length === 2) {
+      if (url.searchParams.get("refresh") === "1") await ctx.runAction(internal.weather.refresh, {});
+      return json(await ctx.runQuery(internal.weather.read, {}));
+    }
     if (parts[1] === "crops") return await crops(ctx, method, parts, request);
     if (parts[1] === "packets") return await packets(ctx, method, parts, request);
     if (parts[1] === "trays") return await trays(ctx, method, parts, url, request);
@@ -94,6 +108,12 @@ async function crops(ctx: ActionCtx, method: string, parts: string[], request: R
     }
     const idempotencyKey = optionalString(parsed.value, "idempotencyKey");
     if (idempotencyKey === "bad") return problem("idempotencyKey must be a string", "idempotencyKey");
+    const depth = optionalString(parsed.value, "depth");
+    const germTemp = optionalString(parsed.value, "germTemp");
+    const weeksIndoors = optionalString(parsed.value, "weeksIndoors");
+    const daysToGerminate = optionalWhole(parsed.value, "daysToGerminate");
+    if (depth === "bad" || germTemp === "bad" || weeksIndoors === "bad") return problem("text fields must be strings", "depth");
+    if (daysToGerminate === "bad") return problem("daysToGerminate must be a whole number", "daysToGerminate");
     return json(
       await ctx.runMutation(internal.crops.createInternal, {
         slug,
@@ -103,6 +123,10 @@ async function crops(ctx: ActionCtx, method: string, parts: string[], request: R
         startSeeds,
         plantOut,
         startWhere,
+        depth,
+        germTemp,
+        daysToGerminate,
+        weeksIndoors,
         soilTemp,
         tip,
         idempotencyKey,
@@ -122,12 +146,29 @@ async function crops(ctx: ActionCtx, method: string, parts: string[], request: R
       startWhere?: string;
       soilTemp?: string;
       tip?: string;
+      depth?: string | null;
+      germTemp?: string | null;
+      weeksIndoors?: string | null;
+      daysToGerminate?: number | null;
     } = { slug: decodeURIComponent(parts[2]) };
     for (const key of ["name", "kind", "startSeeds", "plantOut", "startWhere", "soilTemp", "tip"] as const) {
       if (!(key in parsed.value)) continue;
       const value = requiredString(parsed.value, key);
       if (value === "bad") return problem(`${key} is required`, key);
       patch[key] = value;
+    }
+    for (const key of ["depth", "germTemp", "weeksIndoors"] as const) {
+      if (!(key in parsed.value)) continue;
+      const value = parsed.value[key];
+      if (value !== null && typeof value !== "string") return problem(`${key} must be a string`, key);
+      patch[key] = value;
+    }
+    if ("daysToGerminate" in parsed.value) {
+      const days = parsed.value.daysToGerminate;
+      if (days !== null && (typeof days !== "number" || !Number.isInteger(days) || days < 0)) {
+        return problem("daysToGerminate must be a whole number", "daysToGerminate");
+      }
+      patch.daysToGerminate = days;
     }
     if ("seasons" in parsed.value) {
       if (!Array.isArray(parsed.value.seasons) || parsed.value.seasons.some((item) => typeof item !== "string")) {
@@ -379,6 +420,183 @@ async function checklist(ctx: ActionCtx, method: string, parts: string[], reques
   }
   if (method === "DELETE" && parts.length === 3) {
     return json(await ctx.runMutation(internal.checklist.removeInternal, { key: decodeURIComponent(parts[2]) }));
+  }
+  return json({ error: "not found" }, 404);
+}
+
+async function supplies(ctx: ActionCtx, method: string, parts: string[], request: Request) {
+  const url = new URL(request.url);
+  if (method === "GET" && parts.length === 2) {
+    const status = url.searchParams.get("status");
+    if (status !== null && status !== "needed" && status !== "ordered" && status !== "have") return problem("unknown status", "status");
+    return json(await ctx.runQuery(internal.supplies.listInternal, { status: status === "needed" || status === "ordered" || status === "have" ? status : undefined }));
+  }
+  if (method === "GET" && parts.length === 3) return json(await ctx.runQuery(internal.supplies.getInternal, { id: parts[2] }));
+  if (method === "POST" && parts.length === 2) {
+    const parsed = await readJson(request);
+    if (!parsed.ok) return json({ error: parsed.error }, 400);
+    const title = requiredString(parsed.value, "title");
+    const qty = requiredNumber(parsed.value, "qty");
+    if (title === "bad") return problem("title is required", "title");
+    if (qty === "bad") return problem("qty must be a number", "qty");
+    const status = optionalString(parsed.value, "status");
+    if (status === "bad" || (status !== undefined && status !== "needed" && status !== "ordered" && status !== "have")) {
+      return problem("unknown status", "status");
+    }
+    const unit = optionalString(parsed.value, "unit");
+    const notes = optionalString(parsed.value, "notes");
+    const link = optionalString(parsed.value, "url");
+    const source = optionalString(parsed.value, "source");
+    const idempotencyKey = optionalString(parsed.value, "idempotencyKey");
+    const neededBy = optionalNumber(parsed.value, "neededBy");
+    if (unit === "bad" || notes === "bad" || link === "bad" || source === "bad" || idempotencyKey === "bad") {
+      return problem("text fields must be strings", "notes");
+    }
+    if (neededBy === "bad") return problem("neededBy must be a number", "neededBy");
+    return json(await ctx.runMutation(internal.supplies.createInternal, { title, qty, status, unit, notes, url: link, source, neededBy, idempotencyKey }));
+  }
+  if (method === "PATCH" && parts.length === 3) {
+    const parsed = await readJson(request);
+    if (!parsed.ok) return json({ error: parsed.error }, 400);
+    const patch: { id: string; title?: string; qty?: number; status?: "needed" | "ordered" | "have"; unit?: string | null; notes?: string | null; url?: string | null; source?: string | null; neededBy?: number | null } = { id: parts[2] };
+    if ("title" in parsed.value) {
+      const title = requiredString(parsed.value, "title");
+      if (title === "bad") return problem("title is required", "title");
+      patch.title = title;
+    }
+    if ("qty" in parsed.value) {
+      const qty = requiredNumber(parsed.value, "qty");
+      if (qty === "bad") return problem("qty must be a number", "qty");
+      patch.qty = qty;
+    }
+    if ("status" in parsed.value) {
+      const status = parsed.value.status;
+      if (status !== "needed" && status !== "ordered" && status !== "have") return problem("unknown status", "status");
+      patch.status = status;
+    }
+    for (const key of ["unit", "notes", "url", "source"] as const) {
+      if (!(key in parsed.value)) continue;
+      const value = parsed.value[key];
+      if (value !== null && typeof value !== "string") return problem(`${key} must be a string`, key);
+      patch[key] = value;
+    }
+    if ("neededBy" in parsed.value) {
+      const neededBy = parsed.value.neededBy;
+      if (neededBy !== null && (typeof neededBy !== "number" || !Number.isFinite(neededBy))) return problem("neededBy must be a number", "neededBy");
+      patch.neededBy = neededBy;
+    }
+    return json(await ctx.runMutation(internal.supplies.patchInternal, patch));
+  }
+  if (method === "DELETE" && parts.length === 3) return json(await ctx.runMutation(internal.supplies.removeInternal, { id: parts[2] }));
+  return json({ error: "not found" }, 404);
+}
+
+async function months(ctx: ActionCtx, method: string, parts: string[], request: Request) {
+  if (method === "GET" && parts.length === 2) return json(await ctx.runQuery(internal.reference.months, {}));
+  if (method === "GET" && parts.length === 3) return json(await ctx.runQuery(internal.reference.month, { lead: decodeURIComponent(parts[2]) }));
+  if (method === "POST" && parts.length === 2) {
+    const parsed = await readJson(request);
+    if (!parsed.ok) return json({ error: parsed.error }, 400);
+    const lead = requiredString(parsed.value, "lead");
+    const title = requiredString(parsed.value, "title");
+    const detail = requiredString(parsed.value, "detail");
+    if (lead === "bad") return problem("lead is required", "lead");
+    if (title === "bad") return problem("title is required", "title");
+    if (detail === "bad") return problem("detail is required", "detail");
+    const sort = optionalNumber(parsed.value, "sort");
+    if (sort === "bad") return problem("sort must be a number", "sort");
+    return json(await ctx.runMutation(internal.reference.saveMonth, { lead, title, detail, sort }));
+  }
+  if (method === "PATCH" && parts.length === 3) {
+    const parsed = await readJson(request);
+    if (!parsed.ok) return json({ error: parsed.error }, 400);
+    const title = optionalString(parsed.value, "title");
+    const detail = optionalString(parsed.value, "detail");
+    const sort = optionalNumber(parsed.value, "sort");
+    if (title === "bad") return problem("title must be a string", "title");
+    if (detail === "bad") return problem("detail must be a string", "detail");
+    if (sort === "bad") return problem("sort must be a number", "sort");
+    return json(await ctx.runMutation(internal.reference.patchMonth, { lead: decodeURIComponent(parts[2]), title, detail, sort }));
+  }
+  if (method === "DELETE" && parts.length === 3) return json(await ctx.runMutation(internal.reference.removeMonth, { lead: decodeURIComponent(parts[2]) }));
+  return json({ error: "not found" }, 404);
+}
+
+async function rules(ctx: ActionCtx, method: string, parts: string[], request: Request) {
+  if (method === "GET" && parts.length === 2) return json(await ctx.runQuery(internal.reference.rules, {}));
+  if (method === "GET" && parts.length === 3) return json(await ctx.runQuery(internal.reference.rule, { id: decodeURIComponent(parts[2]) }));
+  if (method === "POST" && parts.length === 2) {
+    const parsed = await readJson(request);
+    if (!parsed.ok) return json({ error: parsed.error }, 400);
+    const id = requiredString(parsed.value, "id");
+    const title = requiredString(parsed.value, "title");
+    const detail = requiredString(parsed.value, "detail");
+    if (id === "bad") return problem("id is required", "id");
+    if (title === "bad") return problem("title is required", "title");
+    if (detail === "bad") return problem("detail is required", "detail");
+    return json(await ctx.runMutation(internal.reference.saveRule, { id, title, detail }));
+  }
+  if (method === "PATCH" && parts.length === 3) {
+    const parsed = await readJson(request);
+    if (!parsed.ok) return json({ error: parsed.error }, 400);
+    const title = optionalString(parsed.value, "title");
+    const detail = optionalString(parsed.value, "detail");
+    if (title === "bad") return problem("title must be a string", "title");
+    if (detail === "bad") return problem("detail must be a string", "detail");
+    return json(await ctx.runMutation(internal.reference.patchRule, { id: decodeURIComponent(parts[2]), title, detail }));
+  }
+  if (method === "DELETE" && parts.length === 3) return json(await ctx.runMutation(internal.reference.removeRule, { id: decodeURIComponent(parts[2]) }));
+  return json({ error: "not found" }, 404);
+}
+
+async function reminders(ctx: ActionCtx, method: string, parts: string[], request: Request) {
+  const url = new URL(request.url);
+  if (method === "GET" && parts.length === 2) {
+    const month = numberParam(url, "month");
+    if (month === "bad") return problem("month must be a number", "month");
+    return json(await ctx.runQuery(internal.reference.reminders, { slug: url.searchParams.get("slug") ?? undefined, month }));
+  }
+  if (method === "GET" && parts.length === 3) return json(await ctx.runQuery(internal.reference.reminder, { key: decodeURIComponent(parts[2]) }));
+  if (method === "POST" && parts.length === 2) {
+    const parsed = await readJson(request);
+    if (!parsed.ok) return json({ error: parsed.error }, 400);
+    const slug = requiredString(parsed.value, "slug");
+    const type = requiredString(parsed.value, "type");
+    const title = requiredString(parsed.value, "title");
+    const month = requiredWhole(parsed.value, "month");
+    const day = requiredWhole(parsed.value, "day");
+    if (slug === "bad") return problem("slug is required", "slug");
+    if (type !== "sow" && type !== "transplant") return problem("type must be sow or transplant", "type");
+    if (title === "bad") return problem("title is required", "title");
+    if (month === "bad") return problem("month must be a whole number", "month");
+    if (day === "bad") return problem("day must be a whole number", "day");
+    return json(await ctx.runMutation(internal.reference.saveReminder, { slug, type, title, month, day }));
+  }
+  if (method === "PATCH" && parts.length === 3) {
+    const parsed = await readJson(request);
+    if (!parsed.ok) return json({ error: parsed.error }, 400);
+    const title = optionalString(parsed.value, "title");
+    const month = optionalWhole(parsed.value, "month");
+    const day = optionalWhole(parsed.value, "day");
+    if (title === "bad") return problem("title must be a string", "title");
+    if (month === "bad") return problem("month must be a whole number", "month");
+    if (day === "bad") return problem("day must be a whole number", "day");
+    return json(await ctx.runMutation(internal.reference.patchReminder, { key: decodeURIComponent(parts[2]), title, month, day }));
+  }
+  if (method === "DELETE" && parts.length === 3) return json(await ctx.runMutation(internal.reference.removeReminder, { key: decodeURIComponent(parts[2]) }));
+  return json({ error: "not found" }, 404);
+}
+
+async function settings(ctx: ActionCtx, method: string, request: Request) {
+  if (method === "GET") return json(await ctx.runQuery(internal.settings.read, {}));
+  if (method === "PATCH") {
+    const parsed = await readJson(request);
+    if (!parsed.ok) return json({ error: parsed.error }, 400);
+    const lat = requiredNumber(parsed.value, "lat");
+    const lon = requiredNumber(parsed.value, "lon");
+    if (lat === "bad") return problem("lat must be a number", "lat");
+    if (lon === "bad") return problem("lon must be a number", "lon");
+    return json(await ctx.runMutation(internal.settings.save, { lat, lon }));
   }
   return json({ error: "not found" }, 404);
 }

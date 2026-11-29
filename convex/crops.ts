@@ -34,6 +34,10 @@ export function cropJson(doc: Doc<"crops">) {
     startWhere: doc.startWhere,
     soilTemp: doc.soilTemp,
     tip: doc.tip,
+    depth: doc.depth ?? null,
+    germTemp: doc.germTemp ?? null,
+    daysToGerminate: doc.daysToGerminate ?? null,
+    weeksIndoors: doc.weeksIndoors ?? null,
     edited: doc.edited === true,
   };
 }
@@ -86,6 +90,10 @@ export const createInternal = internalMutation({
     startWhere: v.string(),
     soilTemp: v.string(),
     tip: v.string(),
+    depth: v.optional(v.string()),
+    germTemp: v.optional(v.string()),
+    daysToGerminate: v.optional(v.number()),
+    weeksIndoors: v.optional(v.string()),
     idempotencyKey: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -113,6 +121,10 @@ export const createInternal = internalMutation({
       startWhere: args.startWhere.trim(),
       soilTemp: args.soilTemp.trim(),
       tip: args.tip.trim(),
+      depth: cleanOptional(args.depth),
+      germTemp: cleanOptional(args.germTemp),
+      daysToGerminate: args.daysToGerminate,
+      weeksIndoors: cleanOptional(args.weeksIndoors),
       edited: true,
     });
     if (held.key) await remember(ctx, "crops", held.key, args.slug);
@@ -133,6 +145,10 @@ export const patchInternal = internalMutation({
     startWhere: v.optional(v.string()),
     soilTemp: v.optional(v.string()),
     tip: v.optional(v.string()),
+    depth: v.optional(v.union(v.string(), v.null())),
+    germTemp: v.optional(v.union(v.string(), v.null())),
+    daysToGerminate: v.optional(v.union(v.number(), v.null())),
+    weeksIndoors: v.optional(v.union(v.string(), v.null())),
   },
   handler: async (ctx, args) => {
     const row = await ctx.db.query("crops").withIndex("by_slug", (q) => q.eq("slug", args.slug)).unique();
@@ -155,6 +171,10 @@ export const patchInternal = internalMutation({
       startWhere: text("startWhere"),
       soilTemp: text("soilTemp"),
       tip: text("tip"),
+      depth: optionalText(args.depth, row.depth),
+      germTemp: optionalText(args.germTemp, row.germTemp),
+      daysToGerminate: args.daysToGerminate === undefined ? row.daysToGerminate : args.daysToGerminate ?? undefined,
+      weeksIndoors: optionalText(args.weeksIndoors, row.weeksIndoors),
       edited: true,
     });
     const next = await ctx.db.get(row._id);
@@ -176,15 +196,28 @@ export const removeInternal = internalMutation({
   },
 });
 
+function cleanOptional(value: string | undefined): string | undefined {
+  const trimmed = value?.trim() ?? "";
+  return trimmed === "" ? undefined : trimmed;
+}
+
+function optionalText(value: string | null | undefined, current: string | undefined): string | undefined {
+  if (value === undefined) return current;
+  return cleanOptional(value ?? undefined);
+}
+
 export const guideInternal = internalQuery({
   args: {},
   handler: async (ctx) => {
     const stored = await ctx.db.query("crops").collect();
+    const months = await ctx.db.query("monthNotes").withIndex("by_sort").collect();
+    const rules = await ctx.db.query("rules").withIndex("by_sort").collect();
+    const reminders = await ctx.db.query("reminders").collect();
     return {
       site: SITE,
-      rules: RULES,
-      months: MONTHS,
-      reminders: REMINDERS,
+      rules: rules.length === 0 ? RULES : rules.map((row) => ({ id: row.key, title: row.title, detail: row.detail })),
+      months: months.length === 0 ? MONTHS : months.map((row) => ({ lead: row.lead, title: row.title, detail: row.detail })),
+      reminders: reminders.length === 0 ? REMINDERS : reminders.map((row) => ({ slug: row.slug, type: row.type, month: row.month, day: row.day, title: row.title })),
       crops: stored.sort((a, b) => a.name.localeCompare(b.name)).map(cropJson),
     };
   },

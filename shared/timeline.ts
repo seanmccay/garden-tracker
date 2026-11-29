@@ -38,6 +38,32 @@ function range(text: string): { start: number; end: number } | null {
   return { start: from, end: to };
 }
 
+export type CalendarWindow = {
+  startMonth: number;
+  startDay: number;
+  endMonth: number;
+  endDay: number;
+};
+
+export function calendarWindows(text: string): CalendarWindow[] {
+  const found: CalendarWindow[] = [];
+  for (const part of text.split(";")) {
+    const piece = part.split(",")[0] ?? "";
+    const bits = piece.split("–");
+    if (bits.length !== 2) continue;
+    const start = edge(bits[0] ?? "", "start");
+    const end = edge(bits[1] ?? "", "end");
+    if (!start || !end) continue;
+    found.push({
+      startMonth: start.month + 1,
+      startDay: start.day,
+      endMonth: end.month + 1,
+      endDay: end.day,
+    });
+  }
+  return found;
+}
+
 function windows(text: string): { start: number; end: number }[] {
   return text
     .split(";")

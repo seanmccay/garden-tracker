@@ -32,6 +32,8 @@ export const taskType = v.union(
 );
 export const taskStatus = v.union(v.literal("open"), v.literal("done"), v.literal("skipped"));
 export const taskSource = v.union(v.literal("user"), v.literal("sprout"), v.literal("system"));
+export const supplyStatus = v.union(v.literal("needed"), v.literal("ordered"), v.literal("have"));
+export const reminderType = v.union(v.literal("sow"), v.literal("transplant"));
 
 export default defineSchema({
   crops: defineTable({
@@ -44,6 +46,10 @@ export default defineSchema({
     startWhere: v.string(),
     soilTemp: v.string(),
     tip: v.string(),
+    depth: v.optional(v.string()),
+    germTemp: v.optional(v.string()),
+    daysToGerminate: v.optional(v.number()),
+    weeksIndoors: v.optional(v.string()),
     edited: v.optional(v.boolean()),
   }).index("by_slug", ["slug"]),
 
@@ -106,4 +112,75 @@ export default defineSchema({
     key: v.string(),
     id: v.string(),
   }).index("by_scope_key", ["scope", "key"]),
+
+  monthNotes: defineTable({
+    lead: v.string(),
+    title: v.string(),
+    detail: v.string(),
+    sort: v.number(),
+    edited: v.optional(v.boolean()),
+  })
+    .index("by_lead", ["lead"])
+    .index("by_sort", ["sort"]),
+
+  rules: defineTable({
+    key: v.string(),
+    title: v.string(),
+    detail: v.string(),
+    sort: v.number(),
+    edited: v.optional(v.boolean()),
+  })
+    .index("by_key", ["key"])
+    .index("by_sort", ["sort"]),
+
+  reminders: defineTable({
+    key: v.string(),
+    slug: v.string(),
+    type: reminderType,
+    month: v.number(),
+    day: v.number(),
+    title: v.string(),
+    edited: v.optional(v.boolean()),
+  }).index("by_key", ["key"]),
+
+  supplies: defineTable({
+    title: v.string(),
+    qty: v.number(),
+    unit: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    url: v.optional(v.string()),
+    status: supplyStatus,
+    neededBy: v.optional(v.number()),
+    source: v.optional(v.string()),
+  }).index("by_status", ["status"]),
+
+  settings: defineTable({
+    key: v.string(),
+    lat: v.number(),
+    lon: v.number(),
+  }).index("by_key", ["key"]),
+
+  weather: defineTable({
+    key: v.string(),
+    fetchedAt: v.number(),
+    lat: v.number(),
+    lon: v.number(),
+    days: v.array(
+      v.object({
+        date: v.string(),
+        highF: v.union(v.number(), v.null()),
+        lowF: v.union(v.number(), v.null()),
+        frost: v.boolean(),
+        heat: v.boolean(),
+      }),
+    ),
+    alerts: v.array(
+      v.object({
+        event: v.string(),
+        headline: v.string(),
+        severity: v.string(),
+      }),
+    ),
+    error: v.optional(v.string()),
+  }).index("by_key", ["key"]),
 });
