@@ -141,7 +141,7 @@ fn heatInk(hint: string): string = hint == "Move trays out." ? "ink.terra" : hin
 fn statusFill(status: string): string = status == "low" ? "surface.amber" : status == "empty" or status == "used" or status == "failed" ? "surface.terra" : "surface.badge"
 fn statusInk(status: string): string = status == "low" ? "ink.amber" : status == "empty" or status == "used" or status == "failed" ? "ink.terra" : "ink.forest"
 fn readyOf(items: CheckItem[]): number = items.filter(item => item.done).length
-fn barFill(kind: string): string = kind == "indoor" ? "ink.forest" : kind == "direct" ? "ink.amber" : "ink.terra"
+fn barFill(kind: string): string = kind == "indoor" ? "bar.indoor" : kind == "direct" ? "bar.direct" : "bar.transplant"
 
 component Garden
   state tick = 0
@@ -656,13 +656,13 @@ component GuideList
           text "Planting year" font="-exact-title3" color="ink.forest"
           row gap=8 flex-wrap="wrap"
             row align-items="center" gap=6
-              row width=14 height=8 border-radius=4 background-color="ink.forest"
+              row width=14 height=8 border-radius=4 background-color="bar.indoor"
               text "Start indoors" font="-exact-caption1" color="text.muted"
             row align-items="center" gap=6
-              row width=14 height=8 border-radius=4 background-color="ink.amber"
+              row width=14 height=8 border-radius=4 background-color="bar.direct"
               text "Direct sow" font="-exact-caption1" color="text.muted"
             row align-items="center" gap=6
-              row width=14 height=8 border-radius=4 background-color="ink.terra"
+              row width=14 height=8 border-radius=4 background-color="bar.transplant"
               text "Transplant" font="-exact-caption1" color="text.muted"
           text "Harvest dates are not in the crop list." font="-exact-footnote" color="text.muted"
           row overflow-x="auto" width="100%" testId="timeline"
@@ -682,7 +682,7 @@ component GuideList
                   text "Oct" flex=1 font="-exact-caption2" color="text.muted"
                   text "Nov" flex=1 font="-exact-caption2" color="text.muted"
                   text "Dec" flex=1 font="-exact-caption2" color="text.muted"
-                  text "Today" position="absolute" left=`${guide.today}%` bottom=0 font="-exact-caption2" color="ink.forest"
+                  text "Today" position="absolute" left=`${guide.today}%` bottom=0 font="-exact-caption2" color="ink.today"
               for crop in guide.crops key=crop.slug
                 link href=path("crop", crop.slug) testId=`timeline-${crop.slug}`
                   row align-items="center" gap=8 min-height=28
@@ -692,7 +692,7 @@ component GuideList
                         text crop.undated font="-exact-caption2" color="text.muted" padding="2px 8px"
                       for bar in crop.bars key=`${crop.slug}-${bar.kind}-${bar.left}`
                         row position="absolute" top=6 height=10 left=`${bar.left}%` width=`${bar.width}%` background-color=barFill(bar.kind) border-radius=4
-                      row position="absolute" top=0 bottom=0 left=`${guide.today}%` width=2 background-color="ink.forest"
+                      row position="absolute" top=0 bottom=0 left=`${guide.today}%` width=3 background-color="ink.today"
         column gap=10
           text "Crops" font="-exact-title3" color="ink.forest"
           row testId="season" role="group" aria-label="Season" gap=8 flex-wrap="wrap"

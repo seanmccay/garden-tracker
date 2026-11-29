@@ -14,6 +14,10 @@ theme
   ink.amber = light-dark(#8A5A14, #F3D48A)  pair=surface.amber
   ink.terra = light-dark(#9A3B2E, #F6C2B8)  pair=surface.terra
   ink.on-brand = light-dark(#FFFFFF, #2E5A3B)  pair=ink.forest
+  bar.indoor = light-dark(#14532D, #3DDC97)
+  bar.direct = light-dark(#C2410C, #FDE68A)
+  bar.transplant = light-dark(#1D4ED8, #60A5FA)
+  ink.today = light-dark(#111814, #F7FBF6)
 
 icons
   icon.sun = icon(svg "icons/sun.svg")

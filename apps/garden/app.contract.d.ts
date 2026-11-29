@@ -391,7 +391,7 @@ export type TypeScriptSource = Source;
 export type TypeScriptSources = Pick<Sources, TypeScriptSource>;
 export type TypeScriptAnswer = <S extends TypeScriptSource>(source: S, args: Args<S>, store: Store, storage: Storage, native?: NativeModule | null) => Result<S> | Promise<Result<S>>;
 /** A colour token of the app's design, by its name (LLP 1121 D12). */
-export type ColorToken = "surface.canvas" | "surface.header" | "surface.sage" | "surface.card" | "surface.badge" | "surface.amber" | "surface.terra" | "line.sage" | "ink.forest" | "text.muted" | "ink.amber" | "ink.terra" | "ink.on-brand";
+export type ColorToken = "surface.canvas" | "surface.header" | "surface.sage" | "surface.card" | "surface.badge" | "surface.amber" | "surface.terra" | "line.sage" | "ink.forest" | "text.muted" | "ink.amber" | "ink.terra" | "ink.on-brand" | "bar.indoor" | "bar.direct" | "bar.transplant" | "ink.today";
 /** An image, by the URL or asset an `image` node's `src` takes (LLP 1056 D9). */
 export type ImageHandle = string;
 /** The 2D context a surface draws with (LLP 1056 §3, stages 1 and 2). */
