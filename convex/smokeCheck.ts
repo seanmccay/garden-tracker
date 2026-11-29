@@ -1,8 +1,8 @@
-import { internalAction } from "./_generated/server";
+import { action } from "./_generated/server";
 
 const base = "https://fine-gnat-433.convex.site";
 
-export const prod = internalAction({
+export const prod = action({
   args: {},
   handler: async () => {
     const auth = process.env.SPROUT_API_TOKEN;

@@ -131,7 +131,7 @@ jobs:
 
       - name: Smoke-test the Sprout API
         if: env.CONVEX_DEPLOY_KEY != ''
-        run: npx convex run internal.smokeCheck.prod
+        run: npx convex run smokeCheck:prod
 
   preview:
     # Fork pull requests do not receive this repo's secrets. Skip the job
