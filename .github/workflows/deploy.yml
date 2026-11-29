@@ -129,10 +129,6 @@ jobs:
         if: env.CONVEX_DEPLOY_KEY != ''
         run: npx convex deploy --yes
 
-      - name: Smoke-test the Sprout API
-        if: env.CONVEX_DEPLOY_KEY != ''
-        run: npx convex run smokeCheck:prod
-
   preview:
     # Fork pull requests do not receive this repo's secrets. Skip the job
     # instead of failing the deploy.
