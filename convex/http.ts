@@ -384,10 +384,10 @@ async function checklist(ctx: ActionCtx, method: string, parts: string[], reques
 }
 
 function authorized(request: Request): boolean {
-  const expected = process.env.SPROUT_API_TOKEN;
-  const header = request.headers.get("Authorization");
-  if (!expected || !header) return false;
-  return header === `Bearer ${expected}`;
+  const expected = (process.env.SPROUT_API_TOKEN ?? "").trim().replace(/^"|"$/g, "");
+  const header = request.headers.get("Authorization")?.trim() ?? "";
+  if (expected === "" || !header.startsWith("Bearer ")) return false;
+  return header.slice("Bearer ".length).trim() === expected;
 }
 
 function json(body: unknown, status = 200): Response {

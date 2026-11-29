@@ -49,7 +49,7 @@ export const prod = action({
       patched?.json?.status === "used" &&
       removed?.json?.deleted === true &&
       gone?.status === 404;
-    return {
+    const result = {
       ok,
       discovery: {
         status: discovery.status,
@@ -70,5 +70,7 @@ export const prod = action({
       delete: removed?.json ?? null,
       gone: { status: gone?.status ?? null, error: gone?.json?.error ?? null },
     };
+    if (!ok) throw new Error("sprout smoke failed");
+    return result;
   },
 });
