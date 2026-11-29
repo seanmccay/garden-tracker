@@ -1,28 +1,25 @@
 import { v } from "convex/values";
 import { internalMutation, internalQuery, mutation, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { knownCrop } from "../shared/catalog";
 import { isTrayLocation, isTrayStatus } from "../shared/garden";
+import { requireStoredCrop } from "./crops";
 import { trayJson } from "./docs";
 import { caught, fail } from "./fail";
+import { claim, remember } from "./idempotency";
 import { trayLocation, trayStatus } from "./schema";
 
 const FINISHED = new Set(["transplanted", "failed"]);
 
-function requireCrop(slug: string) {
-  if (!knownCrop(slug)) fail("bad_request", "unknown crop");
-}
-
 function requireCells(cellCount: number) {
-  if (!Number.isInteger(cellCount) || cellCount < 1) fail("bad_request", "cell count must be a whole number");
+  if (!Number.isInteger(cellCount) || cellCount < 1) fail("bad_request", "cell count must be a whole number", "cellCount");
 }
 
 function requireSprouted(sprouted: number | undefined) {
   if (sprouted === undefined) return;
-  if (!Number.isInteger(sprouted) || sprouted < 0) fail("bad_request", "sprouted count must be a whole number");
+  if (!Number.isInteger(sprouted) || sprouted < 0) fail("bad_request", "sprouted count must be a whole number", "sproutedCount");
 }
 
 function requireName(name: string) {
-  if (name.trim() === "") fail("bad_request", "name is required");
+  if (name.trim() === "") fail("bad_request", "name is required", "name");
 }
 
 async function load(
@@ -86,12 +83,19 @@ export const createInternal = internalMutation({
     sproutedCount: v.optional(v.number()),
     status: v.optional(trayStatus),
     notes: v.optional(v.string()),
+    idempotencyKey: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     requireName(args.name);
-    requireCrop(args.cropSlug);
+    await requireStoredCrop(ctx, args.cropSlug);
     requireCells(args.cellCount);
     requireSprouted(args.sproutedCount);
+    const held = await claim(ctx, "trays", args.idempotencyKey);
+    if (held.id) {
+      const existingId = ctx.db.normalizeId("trays", held.id);
+      const existing = existingId ? await ctx.db.get(existingId) : null;
+      if (existing) return { ...trayJson(existing), replayed: true };
+    }
     const packetId = await packetOrNull(ctx, args.packetId);
     const id = await ctx.db.insert("trays", {
       name: args.name.trim(),
@@ -106,7 +110,8 @@ export const createInternal = internalMutation({
     });
     const doc = await ctx.db.get(id);
     if (!doc) fail("not_found", "not found");
-    return trayJson(doc);
+    if (held.key) await remember(ctx, "trays", held.key, id);
+    return held.key ? { ...trayJson(doc), replayed: false } : trayJson(doc);
   },
 });
 
@@ -129,7 +134,7 @@ export const patchInternal = internalMutation({
     const doc = await ctx.db.get(id);
     if (!doc) fail("not_found", "not found");
     if (args.name !== undefined) requireName(args.name);
-    if (args.cropSlug !== undefined) requireCrop(args.cropSlug);
+    if (args.cropSlug !== undefined) await requireStoredCrop(ctx, args.cropSlug);
     if (args.cellCount !== undefined) requireCells(args.cellCount);
     if (typeof args.sproutedCount === "number") requireSprouted(args.sproutedCount);
     const packetId = args.packetId === undefined ? doc.packetId : await packetOrNull(ctx, args.packetId ?? undefined);
@@ -167,7 +172,7 @@ export const save = mutation({
   handler: async (ctx, args) =>
     caught(async () => {
       requireName(args.name);
-      requireCrop(args.cropSlug);
+      await requireStoredCrop(ctx, args.cropSlug);
       requireCells(args.cellCount);
       requireSprouted(args.sproutedCount);
       if (!isTrayLocation(args.location)) fail("bad_request", "unknown location");
@@ -193,6 +198,18 @@ export const save = mutation({
     }),
 });
 
+export const removeInternal = internalMutation({
+  args: { id: v.string() },
+  handler: async (ctx, args) => {
+    const id = ctx.db.normalizeId("trays", args.id);
+    if (!id) fail("not_found", "not found", "id");
+    const doc = await ctx.db.get(id);
+    if (!doc) fail("not_found", "not found", "id");
+    await ctx.db.delete(id);
+    return { id: args.id, deleted: true };
+  },
+});
+
 export const remove = mutation({
   args: { id: v.string() },
   handler: async (ctx, args) =>
@@ -208,9 +225,9 @@ export const remove = mutation({
 async function packetOrNull(ctx: MutationCtx, id: string | undefined) {
   if (!id) return undefined;
   const packetId = ctx.db.normalizeId("packets", id);
-  if (!packetId) fail("bad_request", "unknown packet");
+  if (!packetId) fail("bad_request", "unknown packet", "packetId");
   const packet = await ctx.db.get(packetId);
-  if (!packet) fail("bad_request", "unknown packet");
+  if (!packet) fail("bad_request", "unknown packet", "packetId");
   return packetId;
 }
 

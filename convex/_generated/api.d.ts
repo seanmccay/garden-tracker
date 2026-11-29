@@ -4,6 +4,7 @@ import type * as crops from "../crops.js";
 import type * as packets from "../packets.js";
 import type * as seed from "../seed.js";
 import type * as snapshot from "../snapshot.js";
+import type * as summary from "../summary.js";
 import type * as tasks from "../tasks.js";
 import type * as trays from "../trays.js";
 import type * as week from "../week.js";
@@ -14,6 +15,7 @@ declare const fullApi: ApiFromModules<{
   packets: typeof packets;
   seed: typeof seed;
   snapshot: typeof snapshot;
+  summary: typeof summary;
   tasks: typeof tasks;
   trays: typeof trays;
   week: typeof week;

@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { internalMutation, internalQuery, mutation, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { knownCrop } from "../shared/catalog";
+import { requireStoredCrop } from "./crops";
 import {
   cueMatch,
   isCueKey,
@@ -11,6 +11,7 @@ import {
 } from "../shared/garden";
 import { plainTask } from "./docs";
 import { caught, fail } from "./fail";
+import { claim, remember } from "./idempotency";
 import { taskStatus, taskType } from "./schema";
 import { dayStart, shadeWindow } from "../shared/time";
 
@@ -25,11 +26,13 @@ export const listInternal = internalQuery({
     type: v.optional(taskType),
     from: v.optional(v.number()),
     to: v.optional(v.number()),
+    cropSlug: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     let rows = await ctx.db.query("tasks").withIndex("by_dueAt").collect();
     if (args.status) rows = rows.filter((row) => row.status === args.status);
     if (args.type) rows = rows.filter((row) => row.type === args.type);
+    if (args.cropSlug) rows = rows.filter((row) => row.cropSlug === args.cropSlug);
     if (args.from !== undefined) rows = rows.filter((row) => row.dueAt >= args.from!);
     if (args.to !== undefined) rows = rows.filter((row) => row.dueAt <= args.to!);
     return rows.map(plainTask);
@@ -57,11 +60,16 @@ export const createInternal = internalMutation({
     packetId: v.optional(v.string()),
     notes: v.optional(v.string()),
     tempF: v.optional(v.number()),
+    idempotencyKey: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    if (args.title.trim() === "") fail("bad_request", "title is required");
-    if (args.cropSlug) {
-      if (!knownCrop(args.cropSlug)) fail("bad_request", "unknown crop");
+    if (args.title.trim() === "") fail("bad_request", "title is required", "title");
+    if (args.cropSlug) await requireStoredCrop(ctx, args.cropSlug);
+    const held = await claim(ctx, "tasks", args.idempotencyKey);
+    if (held.id) {
+      const existingId = ctx.db.normalizeId("tasks", held.id);
+      const existing = existingId ? await ctx.db.get(existingId) : null;
+      if (existing) return { ...plainTask(existing), replayed: true };
     }
     const id = await ctx.db.insert("tasks", {
       type: args.type,
@@ -70,14 +78,16 @@ export const createInternal = internalMutation({
       cropSlug: args.cropSlug,
       trayId: await trayRef(ctx, args.trayId),
       packetId: await packetRef(ctx, args.packetId),
-      status: "open",
+      status: args.type === "log_temp" ? "done" : "open",
       source: "sprout",
       notes: clean(args.notes),
       tempF: args.tempF,
+      completedAt: args.type === "log_temp" ? args.dueAt : undefined,
     });
     const doc = await ctx.db.get(id);
     if (!doc) fail("not_found", "not found");
-    return plainTask(doc);
+    if (held.key) await remember(ctx, "tasks", held.key, id);
+    return held.key ? { ...plainTask(doc), replayed: false } : plainTask(doc);
   },
 });
 
@@ -100,10 +110,8 @@ export const patchInternal = internalMutation({
     if (!id) fail("not_found", "not found");
     const doc = await ctx.db.get(id);
     if (!doc) fail("not_found", "not found");
-    if (args.title !== undefined && args.title.trim() === "") fail("bad_request", "title is required");
-    if (args.cropSlug) {
-      if (!knownCrop(args.cropSlug)) fail("bad_request", "unknown crop");
-    }
+    if (args.title !== undefined && args.title.trim() === "") fail("bad_request", "title is required", "title");
+    if (args.cropSlug) await requireStoredCrop(ctx, args.cropSlug);
     const status = args.status ?? doc.status;
     const now = args.now ?? Date.now();
     const { _id, _creationTime, ...rest } = doc;
@@ -215,14 +223,14 @@ export async function writeCue(ctx: MutationCtx, key: CueKey, done: boolean, now
 async function trayRef(ctx: MutationCtx, id: string | undefined) {
   if (!id) return undefined;
   const normalized = ctx.db.normalizeId("trays", id);
-  if (!normalized || !(await ctx.db.get(normalized))) fail("bad_request", "unknown tray");
+  if (!normalized || !(await ctx.db.get(normalized))) fail("bad_request", "unknown tray", "trayId");
   return normalized;
 }
 
 async function packetRef(ctx: MutationCtx, id: string | undefined) {
   if (!id) return undefined;
   const normalized = ctx.db.normalizeId("packets", id);
-  if (!normalized || !(await ctx.db.get(normalized))) fail("bad_request", "unknown packet");
+  if (!normalized || !(await ctx.db.get(normalized))) fail("bad_request", "unknown packet", "packetId");
   return normalized;
 }
 
@@ -230,6 +238,18 @@ function clean(value: string | undefined): string | undefined {
   const trimmed = value?.trim() ?? "";
   return trimmed === "" ? undefined : trimmed;
 }
+
+export const removeInternal = internalMutation({
+  args: { id: v.string() },
+  handler: async (ctx, args) => {
+    const id = ctx.db.normalizeId("tasks", args.id);
+    if (!id) fail("not_found", "not found", "id");
+    const doc = await ctx.db.get(id);
+    if (!doc) fail("not_found", "not found", "id");
+    await ctx.db.delete(id);
+    return { id: args.id, deleted: true };
+  },
+});
 
 export async function readTasks(ctx: QueryCtx | MutationCtx) {
   return allTasks(ctx);

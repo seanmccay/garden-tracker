@@ -44,6 +44,7 @@ export default defineSchema({
     startWhere: v.string(),
     soilTemp: v.string(),
     tip: v.string(),
+    edited: v.optional(v.boolean()),
   }).index("by_slug", ["slug"]),
 
   packets: defineTable({
@@ -95,7 +96,14 @@ export default defineSchema({
     title: v.string(),
     done: v.boolean(),
     sort: v.number(),
+    edited: v.optional(v.boolean()),
   })
     .index("by_key", ["key"])
     .index("by_sort", ["sort"]),
+
+  idempotency: defineTable({
+    scope: v.string(),
+    key: v.string(),
+    id: v.string(),
+  }).index("by_scope_key", ["scope", "key"]),
 });

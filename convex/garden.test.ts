@@ -218,3 +218,109 @@ test("Sprout HTTP requires the bearer token and round-trips packets, trays, task
   const list = await (await t.fetch("/v1/checklist", { headers: auth() })).json();
   expect(list.items.find((item: { key: string }) => item.key === "shade_cloth").done).toBe(true);
 });
+
+test("Sprout can discover the API, read today, and retry a write without duplicating it", async () => {
+  const t = garden();
+  await t.mutation(api.seed.run, {});
+
+  const root = await t.fetch("/v1", { headers: auth() });
+  expect(root.status).toBe(200);
+  const described = await root.json();
+  expect(described.summary).toBe("GET /v1/summary");
+  expect(described.endpoints.some((endpoint: { path: string }) => endpoint.path === "/v1/summary")).toBe(true);
+
+  const spec = await t.fetch("/v1/openapi.json", { headers: auth() });
+  expect(spec.status).toBe(200);
+  const openapi = await spec.json();
+  expect(openapi.openapi).toBe("3.0.3");
+  expect(openapi.paths["/v1/summary"].get).toBeTruthy();
+  expect(openapi.paths["/v1/packets/{id}"].delete).toBeTruthy();
+
+  const today = await t.fetch(`/v1/summary?now=${JAN_15}`, { headers: auth() });
+  expect(today.status).toBe(200);
+  const summary = await today.json();
+  expect(summary.date).toBe("2026-01-15");
+  expect(summary.temperature.thresholds).toEqual({ shadeF: 85, moveF: 100 });
+  expect(summary.temperature.warning).toBeNull();
+  expect(summary.sowThisMonth.map((item: { slug: string }) => item.slug)).toContain("tomato");
+  expect(summary.week.today.some((task: { type: string }) => task.type === "unzip")).toBe(true);
+
+  const warm = await t.fetch("/v1/tasks", {
+    method: "POST",
+    headers: auth(),
+    body: JSON.stringify({ type: "log_temp", title: "Tray temp", dueAt: JAN_15, tempF: 90, idempotencyKey: "temp-90" }),
+  });
+  expect(warm.status).toBe(200);
+  expect(await warm.json()).toMatchObject({ type: "log_temp", tempF: 90, status: "done", replayed: false });
+  const again = await t.fetch("/v1/tasks", {
+    method: "POST",
+    headers: auth(),
+    body: JSON.stringify({ type: "log_temp", title: "Tray temp", dueAt: JAN_15, tempF: 90, idempotencyKey: "temp-90" }),
+  });
+  expect(await again.json()).toMatchObject({ replayed: true, tempF: 90 });
+  const shaded = await (await t.fetch(`/v1/summary?now=${JAN_15}`, { headers: auth() })).json();
+  expect(shaded.temperature).toMatchObject({ f: 90, warning: "shade", hint: "Add shade, open more." });
+
+  await t.fetch("/v1/tasks", {
+    method: "POST",
+    headers: auth(),
+    body: JSON.stringify({ type: "log_temp", title: "Tray temp", dueAt: JAN_15 + 1000, tempF: 104 }),
+  });
+  const moved = await (await t.fetch(`/v1/summary?now=${JAN_15 + 1000}`, { headers: auth() })).json();
+  expect(moved.temperature.warning).toBe("move");
+
+  const created = await t.fetch("/v1/packets", {
+    method: "POST",
+    headers: auth(),
+    body: JSON.stringify({ cropSlug: "tomato", quantity: 1, variety: "Smoke", idempotencyKey: "packet-once" }),
+  });
+  const packet = await created.json();
+  const retry = await (
+    await t.fetch("/v1/packets", {
+      method: "POST",
+      headers: auth(),
+      body: JSON.stringify({ cropSlug: "tomato", quantity: 9, variety: "Other", idempotencyKey: "packet-once" }),
+    })
+  ).json();
+  expect(retry).toMatchObject({ id: packet.id, quantity: 1, replayed: true });
+
+  const removed = await t.fetch(`/v1/packets/${packet.id}`, { method: "DELETE", headers: auth() });
+  expect(removed.status).toBe(200);
+  expect(await (await t.fetch(`/v1/packets/${packet.id}`, { headers: auth() })).status).toBe(404);
+
+  const crop = await t.fetch("/v1/crops", {
+    method: "POST",
+    headers: auth(),
+    body: JSON.stringify({
+      slug: "test_crop",
+      name: "Test crop",
+      kind: "herb",
+      seasons: ["spring"],
+      startSeeds: "March",
+      plantOut: "April",
+      startWhere: "Tray",
+      soilTemp: "70°F",
+      tip: "A test.",
+    }),
+  });
+  expect(crop.status).toBe(200);
+  const patched = await t.fetch("/v1/crops/test_crop", {
+    method: "PATCH",
+    headers: auth(),
+    body: JSON.stringify({ startSeeds: "Early March" }),
+  });
+  expect(await patched.json()).toMatchObject({ startSeeds: "Early March", edited: true });
+  await t.mutation(api.seed.run, {});
+  const kept = await (await t.fetch("/v1/crops/test_crop", { headers: auth() })).json();
+  expect(kept.startSeeds).toBe("Early March");
+  const gone = await t.fetch("/v1/crops/test_crop", { method: "DELETE", headers: auth() });
+  expect(gone.status).toBe(200);
+
+  const missingField = await t.fetch("/v1/packets", {
+    method: "POST",
+    headers: auth(),
+    body: JSON.stringify({ cropSlug: "tomato" }),
+  });
+  expect(missingField.status).toBe(400);
+  expect(await missingField.json()).toEqual({ error: "quantity must be a whole number", field: "quantity" });
+});

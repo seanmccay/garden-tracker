@@ -1,17 +1,14 @@
 import { v } from "convex/values";
 import { internalMutation, internalQuery, mutation, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { knownCrop } from "../shared/catalog";
 import { isPacketStatus, type PacketStatus } from "../shared/garden";
+import { requireStoredCrop } from "./crops";
 import { packetJson } from "./docs";
 import { caught, fail } from "./fail";
+import { claim, remember } from "./idempotency";
 import { packetStatus } from "./schema";
 
-function requireCrop(slug: string) {
-  if (!knownCrop(slug)) fail("bad_request", "unknown crop");
-}
-
 function requireQuantity(quantity: number) {
-  if (!Number.isInteger(quantity) || quantity < 0) fail("bad_request", "quantity must be a whole number");
+  if (!Number.isInteger(quantity) || quantity < 0) fail("bad_request", "quantity must be a whole number", "quantity");
 }
 
 async function load(ctx: QueryCtx | MutationCtx, status?: PacketStatus, cropSlug?: string) {
@@ -51,10 +48,17 @@ export const createInternal = internalMutation({
     expiresAt: v.optional(v.number()),
     status: v.optional(packetStatus),
     notes: v.optional(v.string()),
+    idempotencyKey: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    requireCrop(args.cropSlug);
+    await requireStoredCrop(ctx, args.cropSlug);
     requireQuantity(args.quantity);
+    const held = await claim(ctx, "packets", args.idempotencyKey);
+    if (held.id) {
+      const existingId = ctx.db.normalizeId("packets", held.id);
+      const existing = existingId ? await ctx.db.get(existingId) : null;
+      if (existing) return { ...packetJson(existing), replayed: true };
+    }
     const id = await ctx.db.insert("packets", {
       cropSlug: args.cropSlug,
       variety: clean(args.variety),
@@ -66,7 +70,8 @@ export const createInternal = internalMutation({
     });
     const doc = await ctx.db.get(id);
     if (!doc) fail("not_found", "not found");
-    return packetJson(doc);
+    if (held.key) await remember(ctx, "packets", held.key, id);
+    return held.key ? { ...packetJson(doc), replayed: false } : packetJson(doc);
   },
 });
 
@@ -86,7 +91,7 @@ export const patchInternal = internalMutation({
     if (!id) fail("not_found", "not found");
     const doc = await ctx.db.get(id);
     if (!doc) fail("not_found", "not found");
-    if (args.cropSlug !== undefined) requireCrop(args.cropSlug);
+    if (args.cropSlug !== undefined) await requireStoredCrop(ctx, args.cropSlug);
     if (args.quantity !== undefined) requireQuantity(args.quantity);
     const { _id, _creationTime, ...rest } = doc;
     await ctx.db.replace(id, {
@@ -116,7 +121,7 @@ export const save = mutation({
   },
   handler: async (ctx, args) =>
     caught(async () => {
-      requireCrop(args.cropSlug);
+      await requireStoredCrop(ctx, args.cropSlug);
       requireQuantity(args.quantity);
       if (!isPacketStatus(args.status)) fail("bad_request", "unknown status");
       const fields = {
@@ -136,6 +141,18 @@ export const save = mutation({
       if (!doc) fail("not_found", "not found");
       await ctx.db.patch(id, fields);
     }),
+});
+
+export const removeInternal = internalMutation({
+  args: { id: v.string() },
+  handler: async (ctx, args) => {
+    const id = ctx.db.normalizeId("packets", args.id);
+    if (!id) fail("not_found", "not found", "id");
+    const doc = await ctx.db.get(id);
+    if (!doc) fail("not_found", "not found", "id");
+    await ctx.db.delete(id);
+    return { id: args.id, deleted: true };
+  },
 });
 
 export const remove = mutation({
