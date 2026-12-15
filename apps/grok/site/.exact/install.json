@@ -1,0 +1,32 @@
+{
+  "exactInstall": 1,
+  "app": {
+    "name": "Shelby's Garden"
+  },
+  "build": {
+    "id": "fd96147e1efa5da480131ef50690cf1c5d79e65aa6bb0edf0f1f072afb06fd68",
+    "source": null,
+    "dirty": null,
+    "builtAt": null,
+    "mode": "Release build"
+  },
+  "platforms": {
+    "web": {
+      "methods": [
+        {
+          "kind": "browser",
+          "url": "/",
+          "recommended": false,
+          "label": "Open in browser"
+        }
+      ]
+    },
+    "ios": {
+      "methods": []
+    },
+    "macos": {
+      "methods": []
+    }
+  },
+  "reach": null
+}

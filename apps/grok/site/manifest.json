@@ -1,0 +1,13 @@
+{
+  "name": "Shelby's Garden",
+  "short_name": "Garden",
+  "description": "What to do in the Bee Cave–Marble Falls garden this week, and how to keep the pop-up from cooking seedlings.",
+  "id": "com.seanmccay.shelbysgarden",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "categories": [
+    "lifestyle"
+  ],
+  "lang": "en"
+}
