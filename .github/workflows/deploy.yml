@@ -95,9 +95,11 @@ jobs:
       - name: Check the production Convex origin
         working-directory: apps/garden
         run: |
-          js=$(ls dist/app-*.js)
-          grep -q "$PROD_CONVEX_ORIGIN" "$js"
-          if grep -q "$DEV_CONVEX_ORIGIN" "$js"; then
+          if ! grep -R -q --include='*.js' -F "$PROD_CONVEX_ORIGIN" dist; then
+            echo "production bundle is missing $PROD_CONVEX_ORIGIN" >&2
+            exit 1
+          fi
+          if grep -R -q --include='*.js' -F "$DEV_CONVEX_ORIGIN" dist; then
             echo "production bundle contains the dev Convex origin" >&2
             exit 1
           fi
@@ -214,9 +216,11 @@ jobs:
       - name: Check the dev Convex origin
         working-directory: apps/garden
         run: |
-          js=$(ls dist/app-*.js)
-          grep -q "$DEV_CONVEX_ORIGIN" "$js"
-          if grep -q "$PROD_CONVEX_ORIGIN" "$js"; then
+          if ! grep -R -q --include='*.js' -F "$DEV_CONVEX_ORIGIN" dist; then
+            echo "preview bundle is missing $DEV_CONVEX_ORIGIN" >&2
+            exit 1
+          fi
+          if grep -R -q --include='*.js' -F "$PROD_CONVEX_ORIGIN" dist; then
             echo "preview bundle still contains the production Convex origin" >&2
             exit 1
           fi
