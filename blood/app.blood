@@ -1,0 +1,285 @@
+namespace garden
+
+priv fn json_error(status: u16, error: str, field: Option<str>) -> http.Response {
+    http.Response.json(status, ApiError { error: error.clone(), field: field.clone() })
+}
+
+priv fn redirect(path: str) -> http.Response {
+    http.Response.empty(303).with_header("Location", path)
+}
+
+priv fn html_page(move body: str) -> http.Response {
+    http.Response.text(200, move body).with_content_type("text/html; charset=utf-8")
+}
+
+priv fn body_text(req: http.Request) -> str {
+    std.text.from_utf8_slice(req.body_bytes()) ?? ""
+}
+
+priv fn query_value(req: http.Request, key: str) -> Option<str> {
+    let query = std.text.from_utf8_slice(req.query()) ?? ""
+    http.Form.get_cloned(http.Form.parse(query), key)
+}
+
+priv fn form_value(req: http.Request, key: str) -> Option<str> {
+    http.Form.get_cloned(http.Form.parse(body_text(req)), key)
+}
+
+priv fn expected_token() -> str needs { std.sys.Env } {
+    match std.sys.Env.var("SPROUT_API_TOKEN") {
+        .Some(raw) => raw.trim().replace("\"", ""),
+        .None => "",
+    }
+}
+
+priv fn api_authorized(req: http.Request) -> bool needs { std.sys.Env } {
+    let expected = expected_token()
+    if expected.is_empty() { return true }
+    match req.bearer() {
+        .Some(got) => got.trim() == expected,
+        .None => false,
+    }
+}
+
+priv fn parse_id(req: http.Request) -> Option<i64> {
+    match req.param(0) {
+        .Some(text) => try { .Some(std.num.parse_i64(text)?) } catch { err => .None },
+        .None => .None,
+    }
+}
+
+priv fn json_str(obj: std.json.Value, key: str) -> Result<Option<str>, http.Response> {
+    match obj.get_view(key) {
+        .None => .Ok(.None),
+        .Some(value) => {
+            if value.is_null() { .Ok(.None) }
+            else if value.as_str() is .Some(text) { .Ok(.Some(text)) }
+            else { .Err(json_error(400, "$key must be a string", .Some(key.clone()))) }
+        },
+    }
+}
+
+priv fn json_num(obj: std.json.Value, key: str) -> Result<Option<f64>, http.Response> {
+    match obj.get_view(key) {
+        .None => .Ok(.None),
+        .Some(value) => {
+            if value.as_f64() is .Some(n) { .Ok(.Some(n)) }
+            else { .Err(json_error(400, "$key must be a number", .Some(key.clone()))) }
+        },
+    }
+}
+
+priv fn read_json(req: http.Request) -> Result<std.json.Value, http.Response> {
+    try {
+        let value = std.json.Value.parse(body_text(req))?
+        if value.is_object() { .Ok(value) } else { .Err(json_error(400, "body must be an object", .None)) }
+    } catch { err => .Err(json_error(400, "invalid json", .None)) }
+}
+
+priv fn list_api(req: http.Request) -> http.Response needs { sql.Db } {
+    let status = query_value(req, "status")
+    if status is .Some(want) && !valid_status(want) {
+        return json_error(400, "unknown status", .Some("status"))
+    }
+    try { http.Response.json(200, list_supplies(status)?) } catch { err => json_error(500, "database error", .None) }
+}
+
+priv fn get_api(req: http.Request) -> http.Response needs { sql.Db } {
+    let id = parse_id(req)
+    if id is .None { return json_error(404, "not found", .Some("id")) }
+    try {
+        match get_supply(id ?? 0)? {
+            .Some(item) => http.Response.json(200, item),
+            .None => json_error(404, "not found", .Some("id")),
+        }
+    } catch { err => json_error(500, "database error", .None) }
+}
+
+priv fn create_api(req: http.Request) -> http.Response needs { sql.Db } {
+    let body = match read_json(req) { .Ok(v) => v, .Err(resp) => return resp }
+    let title = match json_str(body, "title") { .Ok(v) => v, .Err(resp) => return resp }
+    if title is .None || (title ?? "").trim().is_empty() {
+        return json_error(400, "title is required", .Some("title"))
+    }
+    let qty = match json_num(body, "qty") { .Ok(v) => v, .Err(resp) => return resp }
+    if qty is .None || (qty ?? -1.0) < 0.0 {
+        return json_error(400, "qty must be a number", .Some("qty"))
+    }
+    let status = match json_str(body, "status") { .Ok(v) => v, .Err(resp) => return resp }
+    let chosen = status ?? "needed"
+    if !valid_status(chosen) { return json_error(400, "unknown status", .Some("status")) }
+    let unit = match json_str(body, "unit") { .Ok(v) => v, .Err(resp) => return resp }
+    let notes = match json_str(body, "notes") { .Ok(v) => v, .Err(resp) => return resp }
+    let url = match json_str(body, "url") { .Ok(v) => v, .Err(resp) => return resp }
+    let needed = match body.get_view("neededBy") {
+        .None => {
+            let none: Option<i64> = .None
+            none
+        }
+        .Some(value) => {
+            if value.is_null() {
+                let none: Option<i64> = .None
+                none
+            }
+            else if value.as_i64() is .Some(n) {
+                let some: Option<i64> = .Some(n)
+                some
+            }
+            else { return json_error(400, "neededBy must be a number", .Some("neededBy")) }
+        },
+    }
+    try {
+        http.Response.json(200, create_supply((title ?? "").trim(), qty ?? 0.0, unit, notes, url, chosen, needed)?)
+    } catch { err => json_error(500, "database error", .None) }
+}
+
+priv fn patch_api(req: http.Request) -> http.Response needs { sql.Db } {
+    let id = parse_id(req)
+    if id is .None { return json_error(404, "not found", .Some("id")) }
+    let current = try {
+        match get_supply(id ?? 0)? {
+            .Some(item) => item,
+            .None => return json_error(404, "not found", .Some("id")),
+        }
+    } catch { err => return json_error(500, "database error", .None) }
+    let body = match read_json(req) { .Ok(v) => v, .Err(resp) => return resp }
+    let title = match json_str(body, "title") { .Ok(v) => v, .Err(resp) => return resp }
+    if body.get_view("title") is .Some(_) && (title is .None || (title ?? "").trim().is_empty()) {
+        return json_error(400, "title is required", .Some("title"))
+    }
+    let qty = match json_num(body, "qty") { .Ok(v) => v, .Err(resp) => return resp }
+    if body.get_view("qty") is .Some(_) && (qty is .None || (qty ?? -1.0) < 0.0) {
+        return json_error(400, "qty must be a number", .Some("qty"))
+    }
+    let status = match json_str(body, "status") { .Ok(v) => v, .Err(resp) => return resp }
+    if status is .Some(want) && !valid_status(want) {
+        return json_error(400, "unknown status", .Some("status"))
+    }
+    let unit = match json_str(body, "unit") { .Ok(v) => v, .Err(resp) => return resp }
+    let notes = match json_str(body, "notes") { .Ok(v) => v, .Err(resp) => return resp }
+    let url = match json_str(body, "url") { .Ok(v) => v, .Err(resp) => return resp }
+    let needed = match body.get_view("neededBy") {
+        .None => current.neededBy,
+        .Some(value) => {
+            if value.is_null() {
+                let none: Option<i64> = .None
+                none
+            }
+            else if value.as_i64() is .Some(n) {
+                let some: Option<i64> = .Some(n)
+                some
+            }
+            else { return json_error(400, "neededBy must be a number", .Some("neededBy")) }
+        },
+    }
+    let next = Supply {
+        id: current.id,
+        title: if body.get_view("title") is .Some(_) { (title ?? "").trim() } else { current.title },
+        qty: qty ?? current.qty,
+        unit: if body.get_view("unit") is .Some(_) { unit } else { current.unit },
+        notes: if body.get_view("notes") is .Some(_) { notes } else { current.notes },
+        url: if body.get_view("url") is .Some(_) { url } else { current.url },
+        status: status ?? current.status,
+        neededBy: needed,
+    }
+    try {
+        match save_supply(next)? {
+            .Some(item) => http.Response.json(200, item),
+            .None => json_error(404, "not found", .Some("id")),
+        }
+    } catch { err => json_error(500, "database error", .None) }
+}
+
+priv fn toggle_api(req: http.Request) -> http.Response needs { sql.Db } {
+    let id = parse_id(req)
+    if id is .None { return json_error(404, "not found", .Some("id")) }
+    try {
+        match toggle_supply(id ?? 0)? {
+            .Some(item) => http.Response.json(200, item),
+            .None => json_error(404, "not found", .Some("id")),
+        }
+    } catch { err => json_error(500, "database error", .None) }
+}
+
+priv fn delete_api(req: http.Request) -> http.Response needs { sql.Db } {
+    let id = parse_id(req)
+    if id is .None { return json_error(404, "not found", .Some("id")) }
+    try {
+        if delete_supply(id ?? 0)? {
+            http.Response.text(200, "{\"id\":\"${id ?? 0}\",\"deleted\":true}").with_content_type("application/json")
+        } else {
+            json_error(404, "not found", .Some("id"))
+        }
+    } catch { err => json_error(500, "database error", .None) }
+}
+
+priv fn supplies_html() -> http.Response needs { sql.Db } {
+    try { html_page(supplies_page(list_supplies(.None)?)) } catch { err => http.Response.text(500, "database error\n") }
+}
+
+priv fn add_html(req: http.Request) -> http.Response needs { sql.Db } {
+    let title = (form_value(req, "title") ?? "").trim()
+    if title.is_empty() { return redirect("/supplies") }
+    let qty = std.num.parse_f64(form_value(req, "qty") ?? "1") ?? 1.0
+    let _ = try { create_supply(title, qty, form_value(req, "unit"), form_value(req, "notes"), form_value(req, "url"), "needed", .None)? } catch { err => Supply { id: "0", title: "", qty: 0.0, unit: .None, notes: .None, url: .None, status: "needed", neededBy: .None } }
+    redirect("/supplies")
+}
+
+priv fn status_html(req: http.Request) -> http.Response needs { sql.Db } {
+    let id = parse_id(req)
+    let status = form_value(req, "status") ?? ""
+    if id is .Some(found) && valid_status(status) {
+        let _ = try {
+            match get_supply(found)? {
+                .Some(item) => {
+                    let next = Supply { id: item.id, title: item.title, qty: item.qty, unit: item.unit, notes: item.notes, url: item.url, status, neededBy: item.neededBy }
+                    save_supply(next)?
+                }
+                .None => {
+                    let none: Option<Supply> = .None
+                    none
+                },
+            }
+        } catch {
+            err => {
+                let none: Option<Supply> = .None
+                none
+            }
+        }
+    }
+    redirect("/supplies")
+}
+
+layer GardenApp: http.App needs { sql.Db, std.sys.Env } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(.Get, "/", 0)?
+        b.add(.Get, "/supplies", 1)?
+        b.add(.Post, "/supplies", 2)?
+        b.add(.Post, "/supplies/{id}/status", 3)?
+        b.add(.Get, "/api/supplies", 10)?
+        b.add(.Post, "/api/supplies", 11)?
+        b.add(.Get, "/api/supplies/{id}", 12)?
+        b.add(.Patch, "/api/supplies/{id}", 13)?
+        b.add(.Delete, "/api/supplies/{id}", 14)?
+        b.add(.Post, "/api/supplies/{id}/toggle", 15)?
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        if http.unmatched_response(req) is .Some(answer) { return answer }
+        let api = req.route_id >= 10
+        if api && !api_authorized(req) { return json_error(401, "unauthorized", .None) }
+        match req.route_id {
+            0 => redirect("/supplies"),
+            1 => supplies_html(),
+            2 => add_html(req),
+            3 => status_html(req),
+            10 => list_api(req),
+            11 => create_api(req),
+            12 => get_api(req),
+            13 => patch_api(req),
+            14 => delete_api(req),
+            15 => toggle_api(req),
+            _ => http.Response.text(404, "not found\n"),
+        }
+    }
+}

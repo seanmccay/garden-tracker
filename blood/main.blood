@@ -1,0 +1,21 @@
+namespace garden
+
+pub fn main() -> u8 needs { std.sys.Env } fails { std.sys.IoError, sql.Error, http.RouteConflict } {
+    let db = match std.sys.Env.var("GARDEN_DB") {
+        .Some(path) => path,
+        .None => "garden.sqlite",
+    }
+    let port_text = match std.sys.Env.var("PORT") {
+        .Some(path) => path,
+        .None => "8080",
+    }
+    let port = (std.num.parse_u64(port_text) ?? 8080).to_u16()
+    provide { std.sys.Host, sql.sqlite.Open(db, .{}), GardenApp } {
+        migrate()?
+        std.sys.Stdio.write_out("Shelby's Garden on http://0.0.0.0:$port/supplies\n")?
+        let listener = http.listen_on(http.ANY_ADDR, port)?
+        defer { std.sys.Net.close(move listener) ?? () }
+        http.serve_on(listener, http.ServeOptions {}, { _ => .Continue })?
+    }
+    0
+}

@@ -1,0 +1,98 @@
+namespace garden
+
+priv fn body_of(resp: http.Response) -> str {
+    match resp.body {
+        .Text(text) => text.clone(),
+        _ => "",
+    }
+}
+
+priv fn setup() needs { sql.Db } fails { sql.Error } {
+    migrate()?
+}
+
+test "creates a supply as needed by default" {
+    provide { std.sys.Clock.Live, sql.sqlite.Memory, std.sys.Env.Empty, GardenApp } {
+        setup()?
+        let resp = http.call(.Post, "/api/supplies", "Content-Type: application/json\r\n", "{\"title\":\"Grow lights\",\"qty\":2}")
+        assert resp.status == 200
+        let item = std.json.decode<Supply>(body_of(resp))?
+        assert item.title == "Grow lights"
+        assert item.status == "needed"
+        assert item.qty == 2.0
+    }
+}
+
+test "creates a supply with ordered status url and neededBy" {
+    provide { std.sys.Clock.Live, sql.sqlite.Memory, std.sys.Env.Empty, GardenApp } {
+        setup()?
+        let resp = http.call(.Post, "/api/supplies", "Content-Type: application/json\r\n", "{\"title\":\"Spray bottle\",\"qty\":1,\"status\":\"ordered\",\"url\":\"https://example.com/bottle\",\"neededBy\":1768860000000}")
+        assert resp.status == 200
+        let item = std.json.decode<Supply>(body_of(resp))?
+        assert item.status == "ordered"
+        assert item.url == .Some("https://example.com/bottle")
+        assert item.neededBy == .Some(1768860000000)
+    }
+}
+
+test "rejects an invalid status on create and patch" {
+    provide { std.sys.Clock.Live, sql.sqlite.Memory, std.sys.Env.Empty, GardenApp } {
+        setup()?
+        let bad = http.call(.Post, "/api/supplies", "Content-Type: application/json\r\n", "{\"title\":\"Soil\",\"qty\":1,\"status\":\"shipped\"}")
+        assert bad.status == 400
+        let made = http.call(.Post, "/api/supplies", "Content-Type: application/json\r\n", "{\"title\":\"Soil\",\"qty\":1}")
+        let item = std.json.decode<Supply>(body_of(made))?
+        let patch = http.call(.Patch, "/api/supplies/${item.id}", "Content-Type: application/json\r\n", "{\"status\":\"shipped\"}")
+        assert patch.status == 400
+    }
+}
+
+test "patches a supply and returns 404 when missing" {
+    provide { std.sys.Clock.Live, sql.sqlite.Memory, std.sys.Env.Empty, GardenApp } {
+        setup()?
+        let made = http.call(.Post, "/api/supplies", "Content-Type: application/json\r\n", "{\"title\":\"Grow lights\",\"qty\":2}")
+        let item = std.json.decode<Supply>(body_of(made))?
+        let patched = http.call(.Patch, "/api/supplies/${item.id}", "Content-Type: application/json\r\n", "{\"status\":\"ordered\",\"notes\":\"Amazon\"}")
+        assert patched.status == 200
+        let next = std.json.decode<Supply>(body_of(patched))?
+        assert next.status == "ordered"
+        assert next.notes == .Some("Amazon")
+        assert next.title == "Grow lights"
+        let missing = http.call(.Patch, "/api/supplies/999", "Content-Type: application/json\r\n", "{\"status\":\"have\"}")
+        assert missing.status == 404
+    }
+}
+
+test "enforces SPROUT_API_TOKEN on api writes" {
+    let env = std.sys.EnvMap.from([("SPROUT_API_TOKEN", "secret-token")])?
+    provide { std.sys.Clock.Live, sql.sqlite.Memory, std.sys.Env.Fixed(env), GardenApp } {
+        setup()?
+        let denied = http.call(.Post, "/api/supplies", "Content-Type: application/json\r\n", "{\"title\":\"Heat mat\",\"qty\":1}")
+        assert denied.status == 401
+        let allowed = http.call(.Post, "/api/supplies", "Authorization: Bearer secret-token\r\nContent-Type: application/json\r\n", "{\"title\":\"Heat mat\",\"qty\":1}")
+        assert allowed.status == 200
+        let item = std.json.decode<Supply>(body_of(allowed))?
+        let patch_denied = http.call(.Patch, "/api/supplies/${item.id}", "Content-Type: application/json\r\n", "{\"status\":\"ordered\"}")
+        assert patch_denied.status == 401
+        let patch_ok = http.call(.Patch, "/api/supplies/${item.id}", "Authorization: Bearer secret-token\r\nContent-Type: application/json\r\n", "{\"status\":\"ordered\"}")
+        assert patch_ok.status == 200
+    }
+}
+
+test "renders needed ordered and have on the supplies page" {
+    provide { std.sys.Clock.Live, sql.sqlite.Memory, std.sys.Env.Empty, GardenApp } {
+        setup()?
+        let _ = http.call(.Post, "/api/supplies", "Content-Type: application/json\r\n", "{\"title\":\"Seed mix\",\"qty\":1,\"status\":\"needed\"}")
+        let _ = http.call(.Post, "/api/supplies", "Content-Type: application/json\r\n", "{\"title\":\"Grow lights\",\"qty\":1,\"status\":\"ordered\"}")
+        let _ = http.call(.Post, "/api/supplies", "Content-Type: application/json\r\n", "{\"title\":\"Spray bottle\",\"qty\":1,\"status\":\"have\"}")
+        let page = http.call(.Get, "/supplies")
+        assert page.status == 200
+        let html = body_of(page)
+        assert html.contains("Needed")
+        assert html.contains("Ordered")
+        assert html.contains("Have")
+        assert html.contains("Seed mix")
+        assert html.contains("Grow lights")
+        assert html.contains("Spray bottle")
+    }
+}

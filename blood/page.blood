@@ -1,0 +1,122 @@
+namespace garden
+
+priv fn esc(value: str) -> str {
+    value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+}
+
+priv fn qty_label(supply: Supply) -> str {
+    let qty = if supply.qty == supply.qty.to_i64().to_f64() { "${supply.qty.to_i64()}" } else { "${supply.qty}" }
+    match supply.unit {
+        .Some(unit) => "$qty $unit",
+        .None => qty,
+    }
+}
+
+priv fn item_html(supply: Supply) -> str {
+    let title = esc(supply.title)
+    let detail = esc(qty_label(supply))
+    let notes = match supply.notes {
+        .Some(text) => "<p class=\"notes\">${esc(text)}</p>",
+        .None => "",
+    }
+    let link = match supply.url {
+        .Some(href) => "<p class=\"notes\"><a href=\"${esc(href)}\">Link</a></p>",
+        .None => "",
+    }
+    let actions = match supply.status {
+        "needed" => "<form method=\"post\" action=\"/supplies/${esc(supply.id)}/status\"><input type=\"hidden\" name=\"status\" value=\"ordered\"><button type=\"submit\">Ordered</button></form><form method=\"post\" action=\"/supplies/${esc(supply.id)}/status\"><input type=\"hidden\" name=\"status\" value=\"have\"><button type=\"submit\" class=\"ghost\">Have</button></form>",
+        "ordered" => "<form method=\"post\" action=\"/supplies/${esc(supply.id)}/status\"><input type=\"hidden\" name=\"status\" value=\"have\"><button type=\"submit\">Arrived</button></form><form method=\"post\" action=\"/supplies/${esc(supply.id)}/status\"><input type=\"hidden\" name=\"status\" value=\"needed\"><button type=\"submit\" class=\"ghost\">Still need</button></form>",
+        _ => "<form method=\"post\" action=\"/supplies/${esc(supply.id)}/status\"><input type=\"hidden\" name=\"status\" value=\"needed\"><button type=\"submit\" class=\"ghost\">Need again</button></form>",
+    }
+    """
+    <article class="item status-${esc(supply.status)}">
+      <div>
+        <h3>$title</h3>
+        <p class="meta">$detail</p>
+        $notes
+        $link
+      </div>
+      <div class="actions">$actions</div>
+    </article>
+    """
+}
+
+priv fn section_html(title: str, status: str, items: Vec<Supply>) -> str {
+    let cards: Vec<str> = []
+    for item in items {
+        if item.status == status { cards.push(item_html(item)) }
+    }
+    let body = if cards.is_empty() { "<p class=\"empty\">None</p>" } else { std.text.join(cards, "") }
+    """
+    <section>
+      <h2>$title <span>${cards.len()}</span></h2>
+      $body
+    </section>
+    """
+}
+
+pub fn supplies_page(items: Vec<Supply>) -> str {
+    let needed = section_html("Needed", "needed", items)
+    let ordered = section_html("Ordered", "ordered", items)
+    let have = section_html("Have", "have", items)
+    """
+    <!doctype html>
+    <html lang="en">
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>Supplies · Shelby's Garden</title>
+      <style>
+        :root { color-scheme: light; --ink:#1d3b2a; --muted:#5d7264; --bg:#f4f1e8; --card:#fff; --line:#d9e2d6; --need:#9a4b2f; --order:#8a6a12; --have:#2f6b45; }
+        * { box-sizing: border-box; }
+        body { margin:0; font: 16px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+        main { max-width: 720px; margin: 0 auto; padding: 20px 16px 48px; }
+        h1 { margin: 0 0 4px; font-size: 1.6rem; }
+        .lead { margin: 0 0 20px; color: var(--muted); }
+        form.add { display:grid; gap:8px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; margin-bottom:22px; }
+        form.add .row { display:grid; grid-template-columns: 1fr 88px 88px; gap:8px; }
+        input, button { font: inherit; }
+        input { width:100%; border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+        button { border:0; border-radius:999px; padding:8px 12px; background:var(--ink); color:#fff; }
+        button.ghost { background:#e7eee6; color:var(--ink); }
+        section { margin: 0 0 22px; }
+        h2 { display:flex; justify-content:space-between; font-size:1.05rem; margin:0 0 10px; }
+        h2 span { color:var(--muted); font-weight:600; }
+        .item { display:flex; justify-content:space-between; gap:12px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:12px 14px; margin:0 0 8px; }
+        .item h3 { margin:0; font-size:1rem; }
+        .meta, .notes, .empty { margin:4px 0 0; color:var(--muted); font-size:.92rem; }
+        .status-needed { border-left:4px solid var(--need); }
+        .status-ordered { border-left:4px solid var(--order); }
+        .status-have { border-left:4px solid var(--have); }
+        .actions { display:flex; flex-direction:column; gap:6px; align-items:stretch; }
+        .actions form { margin:0; }
+        @media (max-width: 520px) {
+          form.add .row { grid-template-columns: 1fr 1fr; }
+          form.add .row input:first-child { grid-column: 1 / -1; }
+          .item { flex-direction:column; }
+          .actions { flex-direction:row; flex-wrap:wrap; }
+        }
+      </style>
+    </head>
+    <body>
+      <main>
+        <h1>Supplies</h1>
+        <p class="lead">Needed, ordered, and already on hand.</p>
+        <form class="add" method="post" action="/supplies">
+          <input name="title" placeholder="Item" required>
+          <div class="row">
+            <input name="qty" type="number" min="0" step="any" value="1" required>
+            <input name="unit" placeholder="Unit">
+            <input name="url" placeholder="Link">
+          </div>
+          <input name="notes" placeholder="Notes">
+          <button type="submit">Add supply</button>
+        </form>
+        $needed
+        $ordered
+        $have
+      </main>
+    </body>
+    </html>
+    """
+}

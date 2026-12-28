@@ -1,0 +1,124 @@
+namespace garden
+
+@derive(sql.Row)
+pub struct SupplyRow {
+    pub id: i64,
+    pub title: str,
+    pub qty: f64,
+    pub unit: Option<str>,
+    pub notes: Option<str>,
+    pub url: Option<str>,
+    pub status: str,
+    pub needed_by: Option<i64>,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Supply {
+    pub id: str,
+    pub title: str,
+    pub qty: f64,
+    pub unit: Option<str>,
+    pub notes: Option<str>,
+    pub url: Option<str>,
+    pub status: str,
+    pub neededBy: Option<i64>,
+}
+
+@derive(std.Json)
+pub struct ApiError {
+    pub error: str,
+    pub field: Option<str>,
+}
+
+pub fn migrate() needs { sql.Db } fails { sql.Error } {
+    sql.exec_script("""
+        CREATE TABLE IF NOT EXISTS supplies (
+            id INTEGER PRIMARY KEY,
+            title TEXT NOT NULL,
+            qty REAL NOT NULL,
+            unit TEXT,
+            notes TEXT,
+            url TEXT,
+            status TEXT NOT NULL CHECK (status IN ('needed', 'ordered', 'have')),
+            needed_by INTEGER
+        )
+        """)?
+}
+
+pub fn valid_status(status: str) -> bool {
+    status == "needed" || status == "ordered" || status == "have"
+}
+
+pub fn clean(value: Option<str>) -> Option<str> {
+    match value {
+        .Some(text) => {
+            let trimmed = text.trim()
+            if trimmed.is_empty() { .None } else { .Some(trimmed) }
+        }
+        .None => .None,
+    }
+}
+
+pub fn Supply.from_row(move row: SupplyRow) -> Supply {
+    Supply {
+        id: "${row.id}",
+        title: row.title,
+        qty: row.qty,
+        unit: row.unit,
+        notes: row.notes,
+        url: row.url,
+        status: row.status,
+        neededBy: row.needed_by,
+    }
+}
+
+pub fn list_supplies(status: Option<str>) -> Vec<Supply> needs { sql.Db } fails { sql.Error } {
+    let rows = match status {
+        .Some(want) => sql"SELECT id, title, qty, unit, notes, url, status, needed_by FROM supplies WHERE status = $want ORDER BY title".query_as<SupplyRow>()?,
+        .None => sql"SELECT id, title, qty, unit, notes, url, status, needed_by FROM supplies ORDER BY title".query_as<SupplyRow>()?,
+    }
+    let out: Vec<Supply> = []
+    for row in move rows { out.push(Supply.from_row(move row)) }
+    out
+}
+
+pub fn get_supply(id: i64) -> Option<Supply> needs { sql.Db } fails { sql.Error } {
+    let row = sql"SELECT id, title, qty, unit, notes, url, status, needed_by FROM supplies WHERE id = $id".query_opt<SupplyRow>()?
+    match row {
+        .Some(found) => .Some(Supply.from_row(move found)),
+        .None => .None,
+    }
+}
+
+pub fn create_supply(title: str, qty: f64, unit: Option<str>, notes: Option<str>, url: Option<str>, status: str, needed_by: Option<i64>) -> Supply needs { sql.Db } fails { sql.Error } {
+    let unit_v = clean(unit)
+    let notes_v = clean(notes)
+    let url_v = clean(url)
+    let row = sql"INSERT INTO supplies(title, qty, unit, notes, url, status, needed_by) VALUES($title, $qty, $unit_v, $notes_v, $url_v, $status, $needed_by) RETURNING id, title, qty, unit, notes, url, status, needed_by".returning_one<SupplyRow>()?
+    Supply.from_row(move row)
+}
+
+pub fn save_supply(supply: Supply) -> Option<Supply> needs { sql.Db } fails { sql.Error, std.Malformed, std.Overflow } {
+    let id = std.num.parse_i64(supply.id)?
+    let unit_v = clean(supply.unit)
+    let notes_v = clean(supply.notes)
+    let url_v = clean(supply.url)
+    let changed = sql"UPDATE supplies SET title = ${supply.title}, qty = ${supply.qty}, unit = $unit_v, notes = $notes_v, url = $url_v, status = ${supply.status}, needed_by = ${supply.neededBy} WHERE id = $id".exec()?
+    if changed == 0 { .None } else { get_supply(id)? }
+}
+
+pub fn toggle_supply(id: i64) -> Option<Supply> needs { sql.Db } fails { sql.Error } {
+    let found = get_supply(id)?
+    match found {
+        .None => .None,
+        .Some(supply) => {
+            let next = if supply.status == "have" { "needed" } else { "have" }
+            let _ = sql"UPDATE supplies SET status = $next WHERE id = $id".exec()?
+            get_supply(id)?
+        },
+    }
+}
+
+pub fn delete_supply(id: i64) -> bool needs { sql.Db } fails { sql.Error } {
+    sql"DELETE FROM supplies WHERE id = $id".exec()? > 0
+}
