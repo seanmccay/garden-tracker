@@ -1,0 +1,19 @@
+services:
+  garden:
+    build: .
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data
+    environment:
+      PORT: "8080"
+      GARDEN_DB_PATH: /data/garden.db
+      GARDEN_SEED_DIR: /app/seed
+      SPROUT_API_TOKEN: ${SPROUT_API_TOKEN:-}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped

@@ -1,6 +1,0 @@
-/target/
-/dist/
-/dist.*
-/node_modules/
-/.exact/
-/.env.local

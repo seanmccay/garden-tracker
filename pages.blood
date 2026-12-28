@@ -1,0 +1,1029 @@
+namespace garden
+
+priv const CSS: str = """
+:root {
+  --paper: #f4efe4;
+  --card: #fffaf1;
+  --ink: #2a2418;
+  --muted: #5c5346;
+  --line: #e0d4c0;
+  --leaf: #2f6a45;
+  --leaf-ink: #f4fff6;
+  --clay: #b85a32;
+  --needed: #8a3d1d;
+  --have: #245c38;
+  --shadow: 0 10px 24px rgba(62, 44, 18, 0.08);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  padding: 0 0 calc(96px + env(safe-area-inset-bottom));
+}
+a { color: var(--leaf); }
+.wrap { width: min(720px, 100%); margin: 0 auto; padding: 20px 16px 24px; }
+.wrap.wide { width: min(1080px, 100%); overflow-x: hidden; }
+.item { min-width: 0; max-width: 100%; }
+header.app {
+  padding: calc(14px + env(safe-area-inset-top)) 16px 8px;
+}
+header.app h1 {
+  margin: 0;
+  font-size: 1.7rem;
+  letter-spacing: -0.03em;
+}
+header.app p { margin: 4px 0 0; color: var(--muted); }
+.banner {
+  margin: 12px 0 18px;
+  padding: 14px 16px;
+  background: #f3e0c8;
+  color: #4a2c12;
+  border-radius: 16px;
+}
+.banner strong { display: block; margin-bottom: 4px; }
+.counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.count {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 12px 14px;
+  box-shadow: var(--shadow);
+}
+.count b { display: block; font-size: 1.4rem; }
+.count span { color: var(--muted); font-size: 0.92rem; }
+.stack { display: grid; gap: 10px; }
+.item {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px;
+  box-shadow: var(--shadow);
+}
+.item h2, .item h3 { margin: 0 0 6px; font-size: 1.05rem; }
+.meta { color: var(--muted); font-size: 0.92rem; }
+.row { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.supply-group { margin: 22px 0 8px; font-size: 1.05rem; }
+.supply-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.supply-actions button { min-width: 88px; }
+.item.supply .row { align-items: center; }
+@media (max-width: 719px) {
+  .item.supply .row { flex-direction: column; align-items: stretch; }
+  .supply-actions { width: 100%; }
+  .supply-actions form { flex: 1 1 120px; }
+  .supply-actions button { width: 100%; }
+}
+.chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 650;
+  background: #efe6d6;
+}
+.chip.open, .chip.needed, .chip.growing { background: #f3d7c8; color: var(--needed); }
+.chip.ordered { background: #f3e3b8; color: #6a4a12; }
+.chip.done, .chip.have, .chip.in_stock { background: #d7eadc; color: var(--have); }
+form.inline { margin: 0; }
+button, .btn {
+  appearance: none;
+  border: 0;
+  border-radius: 12px;
+  min-height: 44px;
+  padding: 10px 14px;
+  background: var(--leaf);
+  color: var(--leaf-ink);
+  font: inherit;
+  font-weight: 650;
+}
+button.secondary { background: #efe6d6; color: var(--ink); }
+button:disabled { opacity: 0.55; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.toolbar button { min-height: 44px; }
+.assign {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 12px;
+  background: #f7f1e6;
+  border-radius: 14px;
+}
+@media (min-width: 720px) {
+  .assign { grid-template-columns: 1.4fr 1fr auto auto; align-items: end; }
+}
+.legend { color: var(--muted); font-size: 0.92rem; margin: 8px 0 0; }
+.grid-hint { color: var(--muted); font-size: 0.92rem; margin: 10px 0 0; }
+.grid-hint[hidden], .toolbar[hidden], button[hidden] { display: none; }
+.grid-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+  margin-top: 12px;
+  padding-bottom: 4px;
+  background:
+    linear-gradient(to right, var(--card) 40%, transparent),
+    linear-gradient(to left, var(--card) 40%, transparent) 100% 0,
+    linear-gradient(to right, rgba(42, 36, 24, 0.16), transparent 18px),
+    linear-gradient(to left, rgba(42, 36, 24, 0.16), transparent 18px) 100% 0;
+  background-repeat: no-repeat;
+  background-size: 28px 100%, 28px 100%, 18px 100%, 18px 100%;
+  background-attachment: local, local, scroll, scroll;
+}
+.tray-grid {
+  display: grid;
+  grid-template-columns: 36px repeat(var(--cols), 44px);
+  gap: 4px;
+  width: max-content;
+  user-select: none;
+  touch-action: pan-x pan-y;
+}
+.tray-grid .corner, .tray-grid .head {
+  min-width: 36px;
+  min-height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: #efe6d6;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0;
+}
+.tray-grid .corner,
+.tray-grid .head[data-row] {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+.tray-grid .cell {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: #2a2418;
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+.tray-grid .cell.selected {
+  outline: 2px solid #2a2418;
+  outline-offset: 1px;
+}
+.save-state { min-height: 1.2em; color: var(--muted); font-size: 0.92rem; }
+.save-state.bad { color: var(--needed); }
+form.panel {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0 20px;
+  padding: 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+label { display: grid; gap: 4px; font-size: 0.92rem; color: var(--muted); }
+input, select, textarea {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font: inherit;
+  color: var(--ink);
+  background: #fff;
+}
+textarea { min-height: 88px; }
+nav.tabs {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  background: rgba(255, 250, 241, 0.96);
+  border-top: 1px solid var(--line);
+}
+nav.tabs a {
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 650;
+  border-radius: 12px;
+}
+nav.tabs a[aria-current="page"] {
+  background: #e5f0e8;
+  color: var(--leaf);
+}
+.empty { color: var(--muted); padding: 12px 2px; }
+ul.steps { margin: 8px 0 0; padding-left: 18px; color: var(--muted); }
+::selection { background: #d7eadc; }
+:focus-visible { outline: 2px solid var(--leaf); outline-offset: 2px; }
+@media (min-width: 720px) {
+  .counts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+"""
+
+priv fn nav(current: str) -> str {
+    let tabs: [(str, str)] = [("/", "Today"), ("/packets", "Packets"), ("/guide", "Guide"), ("/trays", "Trays"), ("/supplies", "Supplies")]
+    let b: http.HtmlBuf = http.HtmlBuf.with_capacity(512)
+    b.raw("<nav class=\"tabs\" aria-label=\"Garden\">")
+    for tab in tabs {
+        b.raw("<a href=\"")
+        b.text(tab.0)
+        b.raw("\"")
+        if tab.0 == current {
+            b.raw(" aria-current=\"page\"")
+        }
+        b.raw(">")
+        b.text(tab.1)
+        b.raw("</a>")
+    }
+    b.raw("</nav>")
+    http.SafeHtml.into_str(b.finish())
+}
+
+priv fn layout(title: str, current: str, body: str) -> http.SafeHtml {
+    let b: http.HtmlBuf = http.HtmlBuf.with_capacity(body.len() + CSS.len() + 800)
+    b.raw("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">")
+    b.raw("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">")
+    b.raw("<meta name=\"color-scheme\" content=\"light\">")
+    b.raw("<link rel=\"icon\" href=\"/favicon.svg\" type=\"image/svg+xml\">")
+    b.raw("<title>")
+    b.text(title)
+    b.raw(" · Shelby's Garden</title><style>")
+    b.raw(CSS)
+    b.raw("</style></head><body>")
+    b.raw(body)
+    b.raw(nav(current))
+    b.raw("</body></html>")
+    b.finish()
+}
+
+priv fn chip_label(status: str) -> str {
+    if status == "needed" {
+        return "Needed"
+    }
+    if status == "ordered" {
+        return "Ordered"
+    }
+    if status == "have" {
+        return "Have"
+    }
+    if status == "open" {
+        return "Open"
+    }
+    if status == "done" {
+        return "Done"
+    }
+    if status == "growing" {
+        return "Growing"
+    }
+    if status == "in_stock" {
+        return "In stock"
+    }
+    if status == "empty" {
+        return "Empty"
+    }
+    status.clone()
+}
+
+priv fn chip(status: str) -> str {
+    let b: http.HtmlBuf = http.HtmlBuf.new()
+    b.raw("<span class=\"chip ")
+    b.text(status)
+    b.raw("\">")
+    b.text(chip_label(status))
+    b.raw("</span>")
+    http.SafeHtml.into_str(b.finish())
+}
+
+priv fn supply_action(mut b: http.HtmlBuf, id: str, status: str, label: str, secondary: bool) {
+    b.raw("<form class=\"inline\" method=\"post\" action=\"/supplies/")
+    b.text(id)
+    b.raw("/status\"><input type=\"hidden\" name=\"status\" value=\"")
+    b.text(status)
+    b.raw("\"><button type=\"submit\"")
+    if secondary {
+        b.raw(" class=\"secondary\"")
+    }
+    b.raw(">")
+    b.text(label)
+    b.raw("</button></form>")
+}
+
+priv fn push_supply_card(mut b: http.HtmlBuf, s: Supply) {
+    b.raw("<article class=\"item supply\"><div class=\"row\"><div><h2>")
+    b.text(s.title)
+    b.raw("</h2><div class=\"meta\">")
+    b.raw(chip(s.status))
+    b.raw(" · ")
+    b.i64(s.qty)
+    b.raw(" ")
+    b.text(s.unit)
+    b.raw("</div>")
+    if s.notes is .Some(notes) {
+        b.raw("<p class=\"meta\">")
+        b.text(notes)
+        b.raw("</p>")
+    }
+    if s.url is .Some(url) && url.len() > 0 {
+        b.raw("<p class=\"meta\"><a href=\"")
+        b.text(url)
+        b.raw("\">Link</a></p>")
+    }
+    b.raw("</div><div class=\"supply-actions\">")
+    if s.status == "needed" {
+        supply_action(mut b, s.id, "ordered", "Ordered", true)
+        supply_action(mut b, s.id, "have", "Got it", false)
+    } else if s.status == "ordered" {
+        supply_action(mut b, s.id, "needed", "Need again", true)
+        supply_action(mut b, s.id, "have", "Got it", false)
+    } else {
+        supply_action(mut b, s.id, "needed", "Need again", true)
+    }
+    b.raw("</div></div></article>")
+}
+
+priv fn push_supply_group(mut b: http.HtmlBuf, supplies: [Supply], status: str, heading: str) {
+    let n: i64 = 0
+    for s in supplies {
+        if s.status == status {
+            n += 1
+        }
+    }
+    b.raw("<h2 class=\"supply-group\">")
+    b.text(heading)
+    b.raw(" · ")
+    b.i64(n)
+    b.raw("</h2><div class=\"stack\">")
+    if n == 0 {
+        b.raw("<p class=\"empty\">None right now.</p>")
+    }
+    for s in supplies {
+        if s.status == status {
+            push_supply_card(mut b, s)
+        }
+    }
+    b.raw("</div>")
+}
+
+pub fn page_today(tasks: Vec<Task>, sum: Summary) -> http.SafeHtml {
+    let b: http.HtmlBuf = http.HtmlBuf.with_capacity(8_192)
+    b.raw("<header class=\"app\"><h1>Shelby's Garden</h1><p>Zone 8b/9a · Bee Cave to Marble Falls</p></header>")
+    b.raw("<div class=\"wrap\">")
+    b.raw("<div class=\"banner\"><strong>Pop-up greenhouse heat safety</strong>")
+    b.raw("Unzip doors and vents before the sun is high. Clip shade cloth on by 85°F, and move trays out if the house hits 100°F. A zipped January greenhouse can cook seedlings.")
+    b.raw("</div><div class=\"counts\">")
+    push_count(mut b, sum.open_tasks, "open tasks")
+    push_count(mut b, sum.packets, "seed packets")
+    push_count(mut b, sum.needed_supplies, "supplies needed")
+    push_count(mut b, sum.trays, "trays")
+    b.raw("</div><div class=\"stack\">")
+    if tasks.len() == 0 {
+        b.raw("<p class=\"empty\">No tasks yet. Add one from the Sprout API if you need a custom reminder.</p>")
+    }
+    for t in tasks {
+        b.raw("<article class=\"item\"><div class=\"row\"><div><h2>")
+        b.text(t.title)
+        b.raw("</h2><div class=\"meta\">")
+        b.raw(chip(t.status))
+        let due: str = format_due(t.due_at)
+        if due.len() > 0 {
+            b.raw(" · due ")
+            b.text(due)
+        }
+        b.raw("</div></div>")
+        b.raw("<form class=\"inline\" method=\"post\" action=\"/tasks/")
+        b.text(t.id)
+        b.raw("/toggle\"><button type=\"submit\">")
+        if t.status == "open" {
+            b.raw("Done")
+        } else {
+            b.raw("Reopen")
+        }
+        b.raw("</button></form></div></article>")
+    }
+    b.raw("</div></div>")
+    layout("Today", "/", http.SafeHtml.into_str(b.finish()))
+}
+
+priv fn push_count(mut b: http.HtmlBuf, n: i64, label: str) {
+    b.raw("<div class=\"count\"><b>")
+    b.i64(n)
+    b.raw("</b><span>")
+    b.text(label)
+    b.raw("</span></div>")
+}
+
+pub fn page_packets(packets: Vec<Packet>, crops: Vec<Crop>, q: str, status: str, crop: str) -> http.SafeHtml {
+    let b: http.HtmlBuf = http.HtmlBuf.with_capacity(16_384)
+    b.raw("<header class=\"app\"><h1>Seed packets</h1><p>Search the drawer, then sow from what you actually have.</p></header>")
+    b.raw("<div class=\"wrap\">")
+    b.raw("<form class=\"panel\" method=\"get\" action=\"/packets\">")
+    b.raw("<label>Search<input name=\"q\" value=\"")
+    b.text(q)
+    b.raw("\" placeholder=\"tomato, lettuce, 2016…\"></label>")
+    b.raw("<label>Status<select name=\"status\"><option value=\"\">Any status</option>")
+    push_option(mut b, "in_stock", "In stock", status)
+    push_option(mut b, "empty", "Empty", status)
+    b.raw("</select></label>")
+    b.raw("<label>Crop<select name=\"crop\"><option value=\"\">Any crop</option>")
+    for c in crops {
+        push_option(mut b, c.slug, c.name, crop)
+    }
+    b.raw("</select></label><button type=\"submit\">Filter packets</button></form>")
+    b.raw("<div class=\"stack\">")
+    let shown: i64 = 0
+    for p in packets {
+        if packet_matches(p, q, status, crop) {
+            shown += 1
+            b.raw("<article class=\"item\"><div class=\"row\"><div><h2>")
+            b.text(p.variety)
+            b.raw("</h2><div class=\"meta\">")
+            b.text(p.crop_slug)
+            b.raw(" · ")
+            b.raw(chip(p.status))
+            if p.quantity > 0 {
+                b.raw(" · qty ")
+                b.i64(p.quantity)
+            }
+            b.raw("</div>")
+            if p.notes is .Some(notes) {
+                b.raw("<p class=\"meta\">")
+                b.text(notes)
+                b.raw("</p>")
+            }
+            b.raw("</div></div></article>")
+        }
+    }
+    if shown == 0 {
+        b.raw("<p class=\"empty\">No packets match that search.</p>")
+    }
+    b.raw("</div>")
+    b.raw("<form class=\"panel\" method=\"post\" action=\"/packets\">")
+    b.raw("<h2>Add a packet</h2>")
+    b.raw("<label>Crop<select name=\"cropSlug\" required>")
+    for c in crops {
+        b.raw("<option value=\"")
+        b.text(c.slug)
+        b.raw("\">")
+        b.text(c.name)
+        b.raw("</option>")
+    }
+    b.raw("</select></label>")
+    b.raw("<label>Variety<input name=\"variety\" required placeholder=\"Cherokee Purple\"></label>")
+    b.raw("<label>Quantity<input name=\"quantity\" type=\"number\" min=\"0\" value=\"0\"></label>")
+    b.raw("<label>Notes<textarea name=\"notes\" placeholder=\"Packed for, days to maturity…\"></textarea></label>")
+    b.raw("<button type=\"submit\">Save packet</button></form>")
+    b.raw("</div>")
+    layout("Packets", "/packets", http.SafeHtml.into_str(b.finish()))
+}
+
+priv fn push_option(mut b: http.HtmlBuf, value: str, label: str, selected: str) {
+    b.raw("<option value=\"")
+    b.text(value)
+    b.raw("\"")
+    if value == selected {
+        b.raw(" selected")
+    }
+    b.raw(">")
+    b.text(label)
+    b.raw("</option>")
+}
+
+pub fn page_guide(crops: Vec<Crop>, plan: Plan) -> http.SafeHtml {
+    let b: http.HtmlBuf = http.HtmlBuf.with_capacity(32_768)
+    b.raw("<header class=\"app\"><h1>Planting guide</h1><p>38 crops and the Zone 8b/9a start plan.</p></header>")
+    b.raw("<div class=\"wrap\"><h2>Coming up</h2><div class=\"stack\">")
+    if plan.starts.len() == 0 {
+        b.raw("<p class=\"empty\">No dated starts in the plan.</p>")
+    }
+    for s in plan.starts {
+        b.raw("<article class=\"item\"><h3>")
+        b.text(s.crop_name)
+        b.raw(" · ")
+        b.text(s.variety)
+        b.raw("</h3><div class=\"meta\">")
+        b.text(s.method)
+        if s.window is .Some(window) {
+            b.raw(" · ")
+            b.text(window)
+        }
+        b.raw("</div>")
+        if s.steps.len() > 0 {
+            b.raw("<ul class=\"steps\">")
+            for step in s.steps {
+                b.raw("<li>")
+                b.text(step)
+                b.raw("</li>")
+            }
+            b.raw("</ul>")
+        }
+        b.raw("</article>")
+    }
+    b.raw("</div><h2>Crops</h2><div class=\"stack\">")
+    for c in crops {
+        b.raw("<article class=\"item\"><h3>")
+        b.text(c.name)
+        b.raw("</h3><div class=\"meta\">")
+        b.text(c.kind)
+        b.raw(" · sow ")
+        b.text(c.start_seeds)
+        b.raw(" · out ")
+        b.text(c.plant_out)
+        b.raw("</div><p>")
+        b.text(c.tip)
+        b.raw("</p></article>")
+    }
+    b.raw("</div></div>")
+    layout("Guide", "/guide", http.SafeHtml.into_str(b.finish()))
+}
+
+priv fn crop_name(crops: [Crop], slug: str) -> str {
+    for c in crops {
+        if c.slug == slug {
+            return c.name.clone()
+        }
+    }
+    slug.clone()
+}
+
+priv fn short_label(name: str) -> str {
+    if name.len() <= 3 {
+        return name.clone()
+    }
+    if name.is_char_boundary(3) {
+        return name[0..3].clone()
+    }
+    name.clone()
+}
+
+priv fn crop_index(crops: [Crop], slug: str) -> i64 {
+    let i: i64 = 0
+    for c in crops {
+        if c.slug == slug {
+            return i
+        }
+        i += 1
+    }
+    0
+}
+
+priv fn crop_hue(index: i64) -> i64 {
+    (index * 47) % 360
+}
+
+priv fn cell_at(cells: [TrayCell], row: i64, col: i64) -> Option<TrayCell> {
+    for cell in cells {
+        if cell.row == row && cell.col == col {
+            return .Some(cell.clone())
+        }
+    }
+    .None
+}
+
+priv fn tray_title(t: Tray) -> str {
+    if t.label is .Some(label) && label.len() > 0 {
+        return label.clone()
+    }
+    if t.crop_slug.len() > 0 {
+        let out: str = t.crop_slug.clone()
+        if t.variety.len() > 0 {
+            out.push(" · ")
+            out.push(t.variety)
+        }
+        return out
+    }
+    "Seed tray"
+}
+
+priv fn push_legend(mut b: http.HtmlBuf, tray: Tray, crops: [Crop]) {
+    b.raw("<p class=\"legend\" data-legend=\"")
+    b.text(tray.id)
+    b.raw("\">")
+    let empty: i64 = tray.rows * tray.cols
+    let shown: bool = false
+    for c in crops {
+        let n: i64 = 0
+        for cell in tray.assignments {
+            if cell.crop_slug is .Some(slug) && slug == c.slug {
+                n += 1
+            }
+        }
+        if n > 0 {
+            if shown {
+                b.raw(" · ")
+            }
+            b.i64(n)
+            b.raw(" ")
+            b.text(c.name)
+            shown = true
+            empty -= n
+        }
+    }
+    if shown {
+        b.raw(" · ")
+    }
+    b.i64(empty)
+    b.raw(" empty</p>")
+}
+
+priv fn push_tray_grid(mut b: http.HtmlBuf, tray: Tray, crops: [Crop]) {
+    b.raw("<div class=\"grid-scroll\"><div class=\"tray-grid\" style=\"--cols:")
+    b.i64(tray.cols)
+    b.raw("\" data-tray=\"")
+    b.text(tray.id)
+    b.raw("\" data-rows=\"")
+    b.i64(tray.rows)
+    b.raw("\" data-cols=\"")
+    b.i64(tray.cols)
+    b.raw("\"><span class=\"corner\"></span>")
+    for col in 0..tray.cols {
+        b.raw("<button type=\"button\" class=\"head\" data-col=\"")
+        b.i64(col)
+        b.raw("\" aria-label=\"Select column ")
+        b.i64(col + 1)
+        b.raw("\">")
+        b.i64(col + 1)
+        b.raw("</button>")
+    }
+    for row in 0..tray.rows {
+        b.raw("<button type=\"button\" class=\"head\" data-row=\"")
+        b.i64(row)
+        b.raw("\" aria-label=\"Select row ")
+        b.i64(row + 1)
+        b.raw("\">")
+        b.i64(row + 1)
+        b.raw("</button>")
+        for col in 0..tray.cols {
+            b.raw("<button type=\"button\" class=\"cell\" data-row=\"")
+            b.i64(row)
+            b.raw("\" data-col=\"")
+            b.i64(col)
+            b.raw("\"")
+            if cell_at(tray.assignments, row, col) is .Some(cell) && cell.crop_slug is .Some(slug) {
+                let name: str = crop_name(crops, slug)
+                b.raw(" data-crop=\"")
+                b.text(slug)
+                b.raw("\"")
+                if cell.variety is .Some(variety) {
+                    b.raw(" data-variety=\"")
+                    b.text(variety)
+                    b.raw("\"")
+                }
+                b.raw(" title=\"")
+                b.text(name)
+                if cell.variety is .Some(variety) && variety.len() > 0 {
+                    b.raw(" · ")
+                    b.text(variety)
+                }
+                b.raw("\" style=\"background:hsl(")
+                b.i64(crop_hue(crop_index(crops, slug)))
+                b.raw(" 42% 32%);color:#fffaf1\">")
+                b.text(short_label(name))
+            } else {
+                b.raw(" title=\"Empty\">")
+            }
+            b.raw("</button>")
+        }
+    }
+    b.raw("</div></div>")
+    if tray.cols > 6 {
+        b.raw("<p class=\"grid-hint\">Swipe sideways to reach every column.</p>")
+        b.raw("<div class=\"toolbar\"><button type=\"button\" class=\"secondary\" data-scroll-left>Earlier columns</button>")
+        b.raw("<button type=\"button\" class=\"secondary\" data-scroll-right>Later columns</button></div>")
+    }
+}
+
+priv const TRAY_JS: str = """
+(function () {
+  function cellsOf(grid) { return Array.prototype.slice.call(grid.querySelectorAll(".cell")); }
+  function selectedOf(grid) { return cellsOf(grid).filter(function (c) { return c.classList.contains("selected"); }); }
+  function keyOf(cell) { return cell.dataset.row + ":" + cell.dataset.col; }
+  function setSelected(cell, on) { cell.classList.toggle("selected", on); }
+  function clearSel(grid) { cellsOf(grid).forEach(function (c) { setSelected(c, false); }); }
+  function tone(slug) {
+    var opts = document.querySelectorAll("select[data-crop-source] option");
+    var idx = 0;
+    for (var i = 0; i < opts.length; i++) {
+      if (opts[i].value === slug) { idx = i; break; }
+    }
+    return ["hsl(" + ((idx * 47) % 360) + " 42% 32%)", "#fffaf1"];
+  }
+  function shortLabel(name) { return name.length <= 3 ? name : name.slice(0, 3); }
+  function cropName(slug) {
+    var opt = document.querySelector('select[data-crop-source] option[value="' + slug + '"]');
+    return opt ? opt.textContent : slug;
+  }
+  function paint(cell, slug, variety) {
+    if (!slug) {
+      cell.removeAttribute("data-crop");
+      cell.removeAttribute("data-variety");
+      cell.removeAttribute("style");
+      cell.title = "Empty";
+      cell.textContent = "";
+      return;
+    }
+    var name = cropName(slug);
+    var pair = tone(slug);
+    cell.dataset.crop = slug;
+    if (variety) cell.dataset.variety = variety; else cell.removeAttribute("data-variety");
+    cell.title = variety ? name + " · " + variety : name;
+    cell.style.background = pair[0];
+    cell.style.color = pair[1];
+    cell.textContent = shortLabel(name);
+  }
+  function refreshLegend(article, grid) {
+    var counts = {};
+    var filled = 0;
+    cellsOf(grid).forEach(function (cell) {
+      var slug = cell.dataset.crop;
+      if (!slug) return;
+      counts[slug] = (counts[slug] || 0) + 1;
+      filled += 1;
+    });
+    var parts = [];
+    Object.keys(counts).forEach(function (slug) {
+      parts.push(counts[slug] + " " + cropName(slug));
+    });
+    var total = cellsOf(grid).length;
+    parts.push((total - filled) + " empty");
+    var legend = article.querySelector("[data-legend]");
+    if (legend) legend.textContent = parts.join(" · ");
+  }
+  function rangeKeys(grid, a, b) {
+    var r1 = Math.min(+a.dataset.row, +b.dataset.row);
+    var r2 = Math.max(+a.dataset.row, +b.dataset.row);
+    var c1 = Math.min(+a.dataset.col, +b.dataset.col);
+    var c2 = Math.max(+a.dataset.col, +b.dataset.col);
+    var out = [];
+    cellsOf(grid).forEach(function (cell) {
+      var r = +cell.dataset.row, c = +cell.dataset.col;
+      if (r >= r1 && r <= r2 && c >= c1 && c <= c2) out.push(cell);
+    });
+    return out;
+  }
+  document.querySelectorAll("[data-tray-card]").forEach(function (article) {
+    var grid = article.querySelector(".tray-grid");
+    if (!grid) return;
+    var anchor = null;
+    var dragging = false;
+    var dragOn = true;
+    var moved = false;
+    var touchStart = null;
+    function selectHead(head) {
+      if (head.dataset.col !== undefined) {
+        var col = head.dataset.col;
+        cellsOf(grid).forEach(function (c) { if (c.dataset.col === col) setSelected(c, true); });
+      } else if (head.dataset.row !== undefined) {
+        var row = head.dataset.row;
+        cellsOf(grid).forEach(function (c) { if (c.dataset.row === row) setSelected(c, true); });
+      }
+    }
+    grid.addEventListener("pointerdown", function (ev) {
+      var cell = ev.target.closest(".cell");
+      var head = ev.target.closest(".head");
+      if (ev.pointerType === "touch") {
+        touchStart = {
+          x: ev.clientX,
+          y: ev.clientY,
+          cell: cell && grid.contains(cell) ? cell : null,
+          head: head && grid.contains(head) ? head : null,
+        };
+        return;
+      }
+      if (head && grid.contains(head)) {
+        ev.preventDefault();
+        selectHead(head);
+        return;
+      }
+      if (!cell) return;
+      ev.preventDefault();
+      if (ev.shiftKey && anchor) {
+        rangeKeys(grid, anchor, cell).forEach(function (c) { setSelected(c, true); });
+        return;
+      }
+      dragging = true;
+      moved = false;
+      dragOn = !cell.classList.contains("selected");
+      anchor = cell;
+      grid.setPointerCapture(ev.pointerId);
+    });
+    grid.addEventListener("pointermove", function (ev) {
+      if (!dragging || !anchor) return;
+      var el = document.elementFromPoint(ev.clientX, ev.clientY);
+      var cell = el && el.closest ? el.closest(".cell") : null;
+      if (!cell || !grid.contains(cell)) return;
+      moved = true;
+      clearSel(grid);
+      rangeKeys(grid, anchor, cell).forEach(function (c) { setSelected(c, true); });
+    });
+    function endDrag(ev) {
+      if (ev.pointerType === "touch") {
+        if (touchStart) {
+          var dx = Math.abs(ev.clientX - touchStart.x);
+          var dy = Math.abs(ev.clientY - touchStart.y);
+          if (dx < 12 && dy < 12) {
+            if (touchStart.head) selectHead(touchStart.head);
+            else if (touchStart.cell) setSelected(touchStart.cell, !touchStart.cell.classList.contains("selected"));
+          }
+        }
+        touchStart = null;
+        return;
+      }
+      if (dragging && !moved && anchor) setSelected(anchor, dragOn);
+      dragging = false;
+    }
+    grid.addEventListener("pointerup", endDrag);
+    grid.addEventListener("pointercancel", function () {
+      dragging = false;
+      touchStart = null;
+    });
+    var scroller = article.querySelector(".grid-scroll");
+    var leftBtn = article.querySelector("[data-scroll-left]");
+    var rightBtn = article.querySelector("[data-scroll-right]");
+    var hint = article.querySelector(".grid-hint");
+    function syncOverflow() {
+      if (!scroller) return;
+      var overflow = scroller.scrollWidth > scroller.clientWidth + 2;
+      if (hint) hint.hidden = !overflow;
+      if (leftBtn) leftBtn.hidden = !overflow;
+      if (rightBtn) rightBtn.hidden = !overflow;
+      if (leftBtn && leftBtn.parentElement) leftBtn.parentElement.hidden = !overflow;
+    }
+    if (scroller && leftBtn && rightBtn) {
+      leftBtn.addEventListener("click", function () { scroller.scrollBy({ left: -176, behavior: "smooth" }); });
+      rightBtn.addEventListener("click", function () { scroller.scrollBy({ left: 176, behavior: "smooth" }); });
+    }
+    syncOverflow();
+    window.addEventListener("resize", syncOverflow);
+    article.querySelector("[data-select-all]").addEventListener("click", function () {
+      cellsOf(grid).forEach(function (c) { setSelected(c, true); });
+    });
+    article.querySelector("[data-clear-sel]").addEventListener("click", function () { clearSel(grid); });
+    function save(clear) {
+      var picked = selectedOf(grid);
+      var state = article.querySelector("[data-save-state]");
+      if (picked.length === 0) {
+        state.textContent = "Select at least one cell first.";
+        state.classList.add("bad");
+        return;
+      }
+      var slug = article.querySelector("[data-crop-source]").value;
+      var variety = article.querySelector("[data-variety]").value.trim();
+      if (!clear && !slug) {
+        state.textContent = "Pick a crop before applying.";
+        state.classList.add("bad");
+        return;
+      }
+      var payload = { cells: picked.map(function (cell) {
+        return {
+          row: +cell.dataset.row,
+          col: +cell.dataset.col,
+          cropSlug: clear ? "" : slug,
+          variety: clear ? null : (variety || null)
+        };
+      }) };
+      state.classList.remove("bad");
+      state.textContent = "Saving…";
+      fetch("/trays/" + grid.dataset.tray + "/cells", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      }).then(function (res) {
+        if (!res.ok) throw new Error("save failed");
+        return res.json();
+      }).then(function (body) {
+        var map = {};
+        (body.cells || []).forEach(function (cell) { map[cell.row + ":" + cell.col] = cell; });
+        cellsOf(grid).forEach(function (cell) {
+          var found = map[keyOf(cell)];
+          if (found && found.cropSlug) paint(cell, found.cropSlug, found.variety || "");
+          else paint(cell, "", "");
+        });
+        refreshLegend(article, grid);
+        state.textContent = "Saved.";
+      }).catch(function () {
+        state.textContent = "Could not save those cells. Try again.";
+        state.classList.add("bad");
+      });
+    }
+    article.querySelector("[data-apply]").addEventListener("click", function () { save(false); });
+    article.querySelector("[data-clear-cells]").addEventListener("click", function () { save(true); });
+  });
+})();
+"""
+
+pub fn page_trays(trays: Vec<Tray>, crops: Vec<Crop>) -> http.SafeHtml {
+    let b: http.HtmlBuf = http.HtmlBuf.with_capacity(24_576)
+    b.raw("<header class=\"app\"><h1>Trays</h1><p>Mark what is in each cell, then come back to the same grid.</p></header>")
+    b.raw("<div class=\"wrap wide\">")
+    b.raw("<div class=\"stack\">")
+    if trays.len() == 0 {
+        b.raw("<p class=\"empty\">No trays yet. Start tomatoes and peppers on a heat mat indoors, not in a zipped greenhouse.</p>")
+    }
+    for t in trays {
+        b.raw("<article class=\"item\" data-tray-card=\"")
+        b.text(t.id)
+        b.raw("\"><div class=\"row\"><div><h2>")
+        b.text(tray_title(t))
+        b.raw("</h2><div class=\"meta\">")
+        b.raw(chip(t.status))
+        b.raw(" · ")
+        b.i64(t.rows)
+        b.raw("×")
+        b.i64(t.cols)
+        b.raw("</div>")
+        if t.notes is .Some(notes) {
+            b.raw("<p class=\"meta\">")
+            b.text(notes)
+            b.raw("</p>")
+        }
+        b.raw("</div><form class=\"inline\" method=\"post\" action=\"/trays/")
+        b.text(t.id)
+        b.raw("/toggle\"><button type=\"submit\">")
+        if t.status == "done" { b.raw("Reopen") } else { b.raw("Mark done") }
+        b.raw("</button></form></div>")
+        push_legend(mut b, t, crops)
+        b.raw("<div class=\"toolbar\"><button type=\"button\" class=\"secondary\" data-select-all>Select all</button>")
+        b.raw("<button type=\"button\" class=\"secondary\" data-clear-sel>Clear selection</button></div>")
+        b.raw("<div class=\"assign\"><label>Crop<select data-crop-source>")
+        for c in crops {
+            b.raw("<option value=\"")
+            b.text(c.slug)
+            b.raw("\">")
+            b.text(c.name)
+            b.raw("</option>")
+        }
+        b.raw("</select></label><label>Variety<input data-variety placeholder=\"Optional variety\"></label>")
+        b.raw("<button type=\"button\" data-apply>Apply to selected</button>")
+        b.raw("<button type=\"button\" class=\"secondary\" data-clear-cells>Clear selected</button></div>")
+        b.raw("<p class=\"save-state\" data-save-state></p>")
+        push_tray_grid(mut b, t, crops)
+        b.raw("</article>")
+    }
+    b.raw("</div>")
+    b.raw("<form class=\"panel\" method=\"post\" action=\"/trays\">")
+    b.raw("<h2>Start a tray</h2>")
+    b.raw("<label>Tray name<input name=\"label\" placeholder=\"Tomato heat mat\"></label>")
+    b.raw("<label>Size<select name=\"preset\">")
+    b.raw("<option value=\"72\">72-cell · 6×12</option>")
+    b.raw("<option value=\"50\">50-cell · 5×10</option>")
+    b.raw("<option value=\"36\">36-cell · 6×6</option>")
+    b.raw("<option value=\"18\">18-cell · 3×6</option>")
+    b.raw("<option value=\"custom\">Custom rows × cols</option>")
+    b.raw("</select></label>")
+    b.raw("<label>Custom rows<input name=\"rows\" type=\"number\" min=\"1\" max=\"24\" value=\"6\"></label>")
+    b.raw("<label>Custom cols<input name=\"cols\" type=\"number\" min=\"1\" max=\"24\" value=\"12\"></label>")
+    b.raw("<label>Fill with crop<select name=\"cropSlug\"><option value=\"\">Leave empty</option>")
+    for c in crops {
+        b.raw("<option value=\"")
+        b.text(c.slug)
+        b.raw("\">")
+        b.text(c.name)
+        b.raw("</option>")
+    }
+    b.raw("</select></label>")
+    b.raw("<label>Variety<input name=\"variety\" placeholder=\"Yellow Pear\"></label>")
+    b.raw("<label>Notes<textarea name=\"notes\"></textarea></label>")
+    b.raw("<button type=\"submit\">Add tray</button></form>")
+    b.raw("<script>")
+    b.raw(TRAY_JS)
+    b.raw("</script></div>")
+    layout("Trays", "/trays", http.SafeHtml.into_str(b.finish()))
+}
+
+pub fn page_supplies(supplies: Vec<Supply>) -> http.SafeHtml {
+    let b: http.HtmlBuf = http.HtmlBuf.with_capacity(8_192)
+    b.raw("<header class=\"app\"><h1>Supplies</h1><p>Needed, ordered, and already in the shed.</p></header>")
+    b.raw("<div class=\"wrap\">")
+    push_supply_group(mut b, supplies, "needed", "Needed")
+    push_supply_group(mut b, supplies, "ordered", "Ordered")
+    push_supply_group(mut b, supplies, "have", "Have")
+    b.raw("<form class=\"panel\" method=\"post\" action=\"/supplies\">")
+    b.raw("<h2>Add a supply</h2>")
+    b.raw("<label>Item<input name=\"title\" required placeholder=\"Shade cloth clips\"></label>")
+    b.raw("<label>Qty<input name=\"qty\" type=\"number\" min=\"1\" value=\"1\"></label>")
+    b.raw("<label>Unit<input name=\"unit\" value=\"each\"></label>")
+    b.raw("<label>Status<select name=\"status\">")
+    b.raw("<option value=\"needed\" selected>Needed</option>")
+    b.raw("<option value=\"ordered\">Ordered</option>")
+    b.raw("<option value=\"have\">Have</option>")
+    b.raw("</select></label>")
+    b.raw("<label>Notes<textarea name=\"notes\"></textarea></label>")
+    b.raw("<button type=\"submit\">Save supply</button></form>")
+    b.raw("</div>")
+    layout("Supplies", "/supplies", http.SafeHtml.into_str(b.finish()))
+}

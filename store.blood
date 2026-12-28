@@ -1,0 +1,894 @@
+namespace garden
+
+@derive(std.Json, Eq, Show)
+pub struct Crop {
+    pub id: str,
+    pub slug: str,
+    pub name: str,
+    pub kind: str,
+    pub edited: bool,
+    @std.Json(rename: "startSeeds")
+    pub start_seeds: str,
+    @std.Json(rename: "startWhere")
+    pub start_where: str,
+    @std.Json(rename: "plantOut")
+    pub plant_out: str,
+    @std.Json(rename: "soilTemp")
+    pub soil_temp: str,
+    pub depth: Option<str>,
+    @std.Json(rename: "germTemp")
+    pub germ_temp: Option<str>,
+    @std.Json(rename: "daysToGerminate")
+    pub days_to_germinate: Option<str>,
+    @std.Json(rename: "weeksIndoors")
+    pub weeks_indoors: Option<str>,
+    pub seasons: Vec<str>,
+    pub tip: str,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Packet {
+    pub id: str,
+    @std.Json(rename: "cropSlug")
+    pub crop_slug: str,
+    pub variety: str,
+    pub quantity: i64,
+    pub status: str,
+    pub notes: Option<str>,
+    @std.Json(rename: "acquiredAt")
+    pub acquired_at: Option<i64>,
+    @std.Json(rename: "expiresAt")
+    pub expires_at: Option<i64>,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Task {
+    pub id: str,
+    pub title: str,
+    pub status: str,
+    @std.Json(rename: "dueAt")
+    pub due_at: Option<i64>,
+    @std.Json(rename: "completedAt")
+    pub completed_at: Option<i64>,
+    pub notes: Option<str>,
+    @std.Json(rename: "cropSlug")
+    pub crop_slug: Option<str>,
+    @std.Json(rename: "packetId")
+    pub packet_id: Option<str>,
+    @std.Json(rename: "trayId")
+    pub tray_id: Option<str>,
+    pub source: str,
+    @std.Json(rename: "tempF")
+    pub temp_f: Option<i64>,
+    @std.Json(rename: "type")
+    pub kind: str,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Supply {
+    pub id: str,
+    pub title: str,
+    pub qty: i64,
+    pub unit: str,
+    pub status: str,
+    pub notes: Option<str>,
+    @std.Json(rename: "neededBy")
+    pub needed_by: Option<i64>,
+    pub source: str,
+    pub url: Option<str>,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct TrayCell {
+    pub row: i64,
+    pub col: i64,
+    @std.Json(rename: "cropSlug")
+    pub crop_slug: Option<str>,
+    pub variety: Option<str>,
+    @std.Json(rename: "packetId")
+    pub packet_id: Option<str>,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Tray {
+    pub id: str,
+    @std.Json(rename: "cropSlug")
+    pub crop_slug: str,
+    pub variety: str,
+    pub status: str,
+    pub notes: Option<str>,
+    @std.Json(rename: "sownAt")
+    pub sown_at: Option<i64>,
+    pub cells: Option<i64>,
+    pub label: Option<str> = .None,
+    pub rows: i64 = 6,
+    pub cols: i64 = 12,
+    pub assignments: Vec<TrayCell> = [],
+}
+
+@derive(std.Json, Eq, Show)
+pub struct PlanStart {
+    @std.Json(rename: "cropName")
+    pub crop_name: str,
+    @std.Json(rename: "cropSlug")
+    pub crop_slug: str,
+    pub variety: str,
+    pub method: str,
+    pub window: Option<str>,
+    pub depth: Option<str>,
+    @std.Json(rename: "soilTemp")
+    pub soil_temp: Option<str>,
+    @std.Json(rename: "germTemp")
+    pub germ_temp: Option<str>,
+    pub status: str,
+    pub steps: Vec<str>,
+}
+
+@derive(std.Json)
+pub struct Plan {
+    pub now: i64,
+    pub soon: Vec<PlanStart>,
+    pub starts: Vec<PlanStart>,
+}
+
+@derive(std.Json, Eq, Show, Copy)
+pub struct Summary {
+    pub packets: i64,
+    pub crops: i64,
+    pub supplies: i64,
+    pub tasks: i64,
+    pub trays: i64,
+    @std.Json(rename: "openTasks")
+    pub open_tasks: i64,
+    @std.Json(rename: "neededSupplies")
+    pub needed_supplies: i64,
+}
+
+@derive(std.Json, Copy)
+pub struct Health {
+    pub ok: bool,
+}
+
+@derive(std.Json)
+pub struct NewPacket {
+    @std.Json(rename: "cropSlug")
+    pub crop_slug: str,
+    pub variety: str,
+    pub quantity: i64 = 0,
+    pub notes: Option<str> = .None,
+}
+
+@derive(std.Json)
+pub struct NewTask {
+    pub title: str,
+    pub notes: Option<str> = .None,
+}
+
+@derive(std.Json)
+pub struct NewSupply {
+    pub title: str,
+    pub qty: i64 = 1,
+    pub unit: str = "each",
+    pub notes: Option<str> = .None,
+    pub status: str = "needed",
+    pub url: Option<str> = .None,
+    @std.Json(rename: "neededBy")
+    pub needed_by: Option<i64> = .None,
+}
+
+@derive(std.Json)
+pub struct SupplyPatch {
+    pub status: Option<str> = .None,
+    pub title: Option<str> = .None,
+    pub qty: Option<i64> = .None,
+    pub unit: Option<str> = .None,
+    pub notes: Option<str> = .None,
+    @std.Json(rename: "neededBy")
+    pub needed_by: Option<i64> = .None,
+    pub url: Option<str> = .None,
+}
+
+@derive(std.Json)
+pub struct NewTray {
+    @std.Json(rename: "cropSlug")
+    pub crop_slug: str = "",
+    pub variety: str = "",
+    pub notes: Option<str> = .None,
+    pub cells: Option<i64> = .None,
+    pub label: Option<str> = .None,
+    pub rows: Option<i64> = .None,
+    pub cols: Option<i64> = .None,
+}
+
+@derive(std.Json)
+pub struct CellAssign {
+    pub row: i64,
+    pub col: i64,
+    @std.Json(rename: "cropSlug")
+    pub crop_slug: Option<str> = .None,
+    pub variety: Option<str> = .None,
+    @std.Json(rename: "packetId")
+    pub packet_id: Option<str> = .None,
+}
+
+@derive(std.Json)
+pub struct CellBatch {
+    pub cells: Vec<CellAssign>,
+}
+
+@derive(std.Json)
+pub struct CellsResponse {
+    pub cells: Vec<TrayCell>,
+}
+
+@derive(sql.Row)
+priv struct CropRow {
+    id: str,
+    slug: str,
+    name: str,
+    kind: str,
+    edited: bool,
+    start_seeds: str,
+    start_where: str,
+    plant_out: str,
+    soil_temp: str,
+    depth: Option<str>,
+    germ_temp: Option<str>,
+    days_to_germinate: Option<str>,
+    weeks_indoors: Option<str>,
+    seasons_json: str,
+    tip: str,
+}
+
+@derive(sql.Row)
+priv struct PacketRow {
+    id: str,
+    crop_slug: str,
+    variety: str,
+    quantity: i64,
+    status: str,
+    notes: Option<str>,
+    acquired_at: Option<i64>,
+    expires_at: Option<i64>,
+}
+
+@derive(sql.Row)
+priv struct TaskRow {
+    id: str,
+    title: str,
+    status: str,
+    due_at: Option<i64>,
+    completed_at: Option<i64>,
+    notes: Option<str>,
+    crop_slug: Option<str>,
+    packet_id: Option<str>,
+    tray_id: Option<str>,
+    source: str,
+    temp_f: Option<i64>,
+    kind: str,
+}
+
+@derive(sql.Row)
+priv struct SupplyRow {
+    id: str,
+    title: str,
+    qty: i64,
+    unit: str,
+    status: str,
+    notes: Option<str>,
+    needed_by: Option<i64>,
+    source: str,
+    url: Option<str>,
+}
+
+@derive(sql.Row)
+priv struct TrayRow {
+    id: str,
+    crop_slug: str,
+    variety: str,
+    status: str,
+    notes: Option<str>,
+    sown_at: Option<i64>,
+    cells: Option<i64>,
+    label: Option<str>,
+    rows: i64,
+    cols: i64,
+}
+
+@derive(sql.Row)
+priv struct TrayCellRow {
+    row_idx: i64,
+    col_idx: i64,
+    crop_slug: Option<str>,
+    variety: Option<str>,
+    packet_id: Option<str>,
+}
+
+
+priv const SCHEMA: str = """
+CREATE TABLE IF NOT EXISTS crops (
+  id TEXT PRIMARY KEY,
+  slug TEXT NOT NULL,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  edited INTEGER NOT NULL,
+  start_seeds TEXT NOT NULL,
+  start_where TEXT NOT NULL,
+  plant_out TEXT NOT NULL,
+  soil_temp TEXT NOT NULL,
+  depth TEXT,
+  germ_temp TEXT,
+  days_to_germinate TEXT,
+  weeks_indoors TEXT,
+  seasons_json TEXT NOT NULL,
+  tip TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS packets (
+  id TEXT PRIMARY KEY,
+  crop_slug TEXT NOT NULL,
+  variety TEXT NOT NULL,
+  quantity INTEGER NOT NULL,
+  status TEXT NOT NULL,
+  notes TEXT,
+  acquired_at INTEGER,
+  expires_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS tasks (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  status TEXT NOT NULL,
+  due_at INTEGER,
+  completed_at INTEGER,
+  notes TEXT,
+  crop_slug TEXT,
+  packet_id TEXT,
+  tray_id TEXT,
+  source TEXT NOT NULL,
+  temp_f INTEGER,
+  kind TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS supplies (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  qty INTEGER NOT NULL,
+  unit TEXT NOT NULL,
+  status TEXT NOT NULL,
+  notes TEXT,
+  needed_by INTEGER,
+  source TEXT NOT NULL,
+  url TEXT
+);
+CREATE TABLE IF NOT EXISTS trays (
+  id TEXT PRIMARY KEY,
+  crop_slug TEXT NOT NULL,
+  variety TEXT NOT NULL,
+  status TEXT NOT NULL,
+  notes TEXT,
+  sown_at INTEGER,
+  cells INTEGER,
+  label TEXT,
+  rows INTEGER NOT NULL DEFAULT 6,
+  cols INTEGER NOT NULL DEFAULT 12
+);
+CREATE TABLE IF NOT EXISTS tray_cells (
+  tray_id TEXT NOT NULL,
+  row_idx INTEGER NOT NULL,
+  col_idx INTEGER NOT NULL,
+  crop_slug TEXT,
+  variety TEXT,
+  packet_id TEXT,
+  PRIMARY KEY (tray_id, row_idx, col_idx)
+);
+CREATE TABLE IF NOT EXISTS plan (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  body TEXT NOT NULL
+);
+"""
+
+priv fn crop_from_row(move r: CropRow) -> Crop fails { std.json.Bad } {
+    let seasons: Vec<str> = std.json.decode<Vec<str>>(r.seasons_json)?
+    Crop {
+        id: r.id,
+        slug: r.slug,
+        name: r.name,
+        kind: r.kind,
+        edited: r.edited,
+        start_seeds: r.start_seeds,
+        start_where: r.start_where,
+        plant_out: r.plant_out,
+        soil_temp: r.soil_temp,
+        depth: r.depth,
+        germ_temp: r.germ_temp,
+        days_to_germinate: r.days_to_germinate,
+        weeks_indoors: r.weeks_indoors,
+        seasons,
+        tip: r.tip,
+    }
+}
+
+priv fn packet_from_row(move r: PacketRow) -> Packet {
+    Packet {
+        id: r.id,
+        crop_slug: r.crop_slug,
+        variety: r.variety,
+        quantity: r.quantity,
+        status: r.status,
+        notes: r.notes,
+        acquired_at: r.acquired_at,
+        expires_at: r.expires_at,
+    }
+}
+
+priv fn task_from_row(move r: TaskRow) -> Task {
+    Task {
+        id: r.id,
+        title: r.title,
+        status: r.status,
+        due_at: r.due_at,
+        completed_at: r.completed_at,
+        notes: r.notes,
+        crop_slug: r.crop_slug,
+        packet_id: r.packet_id,
+        tray_id: r.tray_id,
+        source: r.source,
+        temp_f: r.temp_f,
+        kind: r.kind,
+    }
+}
+
+priv fn supply_from_row(move r: SupplyRow) -> Supply {
+    Supply {
+        id: r.id,
+        title: r.title,
+        qty: r.qty,
+        unit: r.unit,
+        status: r.status,
+        notes: r.notes,
+        needed_by: r.needed_by,
+        source: r.source,
+        url: r.url,
+    }
+}
+
+priv fn tray_from_row(move r: TrayRow) -> Tray {
+    Tray {
+        id: r.id,
+        crop_slug: r.crop_slug,
+        variety: r.variety,
+        status: r.status,
+        notes: r.notes,
+        sown_at: r.sown_at,
+        cells: r.cells,
+        label: r.label,
+        rows: r.rows,
+        cols: r.cols,
+        assignments: [],
+    }
+}
+
+priv fn cell_from_row(move r: TrayCellRow) -> TrayCell {
+    TrayCell {
+        row: r.row_idx,
+        col: r.col_idx,
+        crop_slug: r.crop_slug,
+        variety: r.variety,
+        packet_id: r.packet_id,
+    }
+}
+
+priv fn tray_ddl() -> str needs { sql.Db } fails { sql.Error } {
+    sql"SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'trays'".scalar<str>()?
+}
+
+priv fn migrate_trays() needs { sql.Db } fails { sql.Error } {
+    let ddl: str = tray_ddl()?
+    let added: bool = false
+    if !ddl.contains("label") {
+        sql.exec_script("ALTER TABLE trays ADD COLUMN label TEXT")?
+        added = true
+    }
+    if !ddl.contains(" rows ") && !ddl.contains("\nrows ") && !ddl.contains("(rows ") {
+        sql.exec_script("ALTER TABLE trays ADD COLUMN rows INTEGER NOT NULL DEFAULT 6")?
+        added = true
+    }
+    if !ddl.contains(" cols") {
+        sql.exec_script("ALTER TABLE trays ADD COLUMN cols INTEGER NOT NULL DEFAULT 12")?
+        added = true
+    }
+    if added {
+        let _ = sql"UPDATE trays SET rows = 5, cols = 10 WHERE cells = 50".exec()?
+        let _ = sql"UPDATE trays SET rows = 6, cols = 6 WHERE cells = 36".exec()?
+        let _ = sql"UPDATE trays SET rows = 3, cols = 6 WHERE cells = 18".exec()?
+        let _ = sql"UPDATE trays SET rows = 1, cols = cells WHERE cells IS NOT NULL AND cells > 0 AND cells != 72 AND cells != 50 AND cells != 36 AND cells != 18 AND cells <= 24".exec()?
+        let _ = sql"UPDATE trays SET cells = rows * cols WHERE cells IS NULL OR cells = 0".exec()?
+    }
+    sql.exec_script("""
+CREATE TABLE IF NOT EXISTS tray_cells (
+  tray_id TEXT NOT NULL,
+  row_idx INTEGER NOT NULL,
+  col_idx INTEGER NOT NULL,
+  crop_slug TEXT,
+  variety TEXT,
+  packet_id TEXT,
+  PRIMARY KEY (tray_id, row_idx, col_idx)
+);
+""")?
+}
+
+pub fn init_schema() needs { sql.Db } fails { sql.Error } {
+    sql.exec_script(SCHEMA)?
+    migrate_trays()?
+}
+
+pub fn crop_count() -> i64 needs { sql.Db } fails { sql.Error } {
+    sql"SELECT count(*) FROM crops".scalar<i64>()?
+}
+
+pub fn list_crops() -> Vec<Crop> needs { sql.Db } fails { sql.Error } {
+    let rows: Vec<CropRow> = sql"SELECT id, slug, name, kind, edited, start_seeds, start_where, plant_out, soil_temp, depth, germ_temp, days_to_germinate, weeks_indoors, seasons_json, tip FROM crops ORDER BY name".query_as<CropRow>()?
+    let out: Vec<Crop> = Vec.with_capacity(rows.len())
+    for r in move rows {
+        let crop: Crop = crop_from_row(move r) catch {
+            std.json.Bad { .. } => fail sql.Error.Decode,
+        }
+        out.push(crop)
+    }
+    out
+}
+
+pub fn list_packets() -> Vec<Packet> needs { sql.Db } fails { sql.Error } {
+    let rows: Vec<PacketRow> = sql"SELECT id, crop_slug, variety, quantity, status, notes, acquired_at, expires_at FROM packets ORDER BY crop_slug, variety".query_as<PacketRow>()?
+    let out: Vec<Packet> = Vec.with_capacity(rows.len())
+    for r in move rows {
+        out.push(packet_from_row(move r))
+    }
+    out
+}
+
+pub fn list_tasks() -> Vec<Task> needs { sql.Db } fails { sql.Error } {
+    let rows: Vec<TaskRow> = sql"SELECT id, title, status, due_at, completed_at, notes, crop_slug, packet_id, tray_id, source, temp_f, kind FROM tasks ORDER BY CASE status WHEN 'open' THEN 0 ELSE 1 END, due_at, title".query_as<TaskRow>()?
+    let out: Vec<Task> = Vec.with_capacity(rows.len())
+    for r in move rows {
+        out.push(task_from_row(move r))
+    }
+    out
+}
+
+pub fn supply_status_ok(status: str) -> bool {
+    status == "needed" || status == "ordered" || status == "have"
+}
+
+pub fn list_supplies() -> Vec<Supply> needs { sql.Db } fails { sql.Error } {
+    let rows: Vec<SupplyRow> = sql"SELECT id, title, qty, unit, status, notes, needed_by, source, url FROM supplies ORDER BY CASE status WHEN 'needed' THEN 0 WHEN 'ordered' THEN 1 ELSE 2 END, title".query_as<SupplyRow>()?
+    let out: Vec<Supply> = Vec.with_capacity(rows.len())
+    for r in move rows {
+        out.push(supply_from_row(move r))
+    }
+    out
+}
+
+pub fn list_tray_cells(tray_id: str) -> Vec<TrayCell> needs { sql.Db } fails { sql.Error } {
+    let rows: Vec<TrayCellRow> = sql"SELECT row_idx, col_idx, crop_slug, variety, packet_id FROM tray_cells WHERE tray_id = $tray_id AND crop_slug IS NOT NULL AND crop_slug != '' ORDER BY row_idx, col_idx".query_as<TrayCellRow>()?
+    let out: Vec<TrayCell> = Vec.with_capacity(rows.len())
+    for r in move rows {
+        out.push(cell_from_row(move r))
+    }
+    out
+}
+
+priv fn with_cells(move tray: Tray) -> Tray needs { sql.Db } fails { sql.Error } {
+    let id: str = tray.id.clone()
+    let assignments: Vec<TrayCell> = list_tray_cells(id)?
+    Tray {
+        id: tray.id,
+        crop_slug: tray.crop_slug,
+        variety: tray.variety,
+        status: tray.status,
+        notes: tray.notes,
+        sown_at: tray.sown_at,
+        cells: tray.cells,
+        label: tray.label,
+        rows: tray.rows,
+        cols: tray.cols,
+        assignments,
+    }
+}
+
+pub fn list_trays() -> Vec<Tray> needs { sql.Db } fails { sql.Error } {
+    let rows: Vec<TrayRow> = sql"SELECT id, crop_slug, variety, status, notes, sown_at, cells, label, rows, cols FROM trays ORDER BY sown_at DESC, crop_slug".query_as<TrayRow>()?
+    let out: Vec<Tray> = Vec.with_capacity(rows.len())
+    for r in move rows {
+        out.push(with_cells(tray_from_row(move r))?)
+    }
+    out
+}
+
+pub fn get_supply(id: str) -> Option<Supply> needs { sql.Db } fails { sql.Error } {
+    let row: Option<SupplyRow> = sql"SELECT id, title, qty, unit, status, notes, needed_by, source, url FROM supplies WHERE id = $id".query_opt<SupplyRow>()?
+    let .Some(found) = row else {
+        return .None
+    }
+    .Some(supply_from_row(move found))
+}
+
+pub fn save_supply(s: Supply) -> bool needs { sql.Db } fails { sql.Error } {
+    if get_supply(s.id)? is .None {
+        return false
+    }
+    let _ = sql"UPDATE supplies SET title = ${s.title}, qty = ${s.qty}, unit = ${s.unit}, status = ${s.status}, notes = ${s.notes}, needed_by = ${s.needed_by}, url = ${s.url} WHERE id = ${s.id}".exec()?
+    true
+}
+
+pub fn get_tray(id: str) -> Option<Tray> needs { sql.Db } fails { sql.Error } {
+    let row: Option<TrayRow> = sql"SELECT id, crop_slug, variety, status, notes, sown_at, cells, label, rows, cols FROM trays WHERE id = $id".query_opt<TrayRow>()?
+    let .Some(found) = row else {
+        return .None
+    }
+    .Some(with_cells(tray_from_row(move found))?)
+}
+
+pub fn crop_exists(slug: str) -> bool needs { sql.Db } fails { sql.Error } {
+    sql"SELECT count(*) FROM crops WHERE slug = $slug".scalar<i64>()? > 0
+}
+
+pub fn dims_for_cells(cells: Option<i64>) -> (i64, i64) {
+    let .Some(n) = cells else {
+        return (6, 12)
+    }
+    if n == 72 {
+        return (6, 12)
+    }
+    if n == 50 {
+        return (5, 10)
+    }
+    if n == 36 {
+        return (6, 6)
+    }
+    if n == 18 {
+        return (3, 6)
+    }
+    if n > 0 && n <= 24 {
+        return (1, n)
+    }
+    (6, 12)
+}
+
+pub fn clamp_dim(n: i64) -> i64 {
+    if n < 1 {
+        return 1
+    }
+    if n > 24 {
+        return 24
+    }
+    n
+}
+
+pub fn load_plan() -> Plan needs { sql.Db } fails { sql.Error } {
+    let body: str = sql"SELECT body FROM plan WHERE id = 1".scalar<str>()?
+    std.json.decode<Plan>(body) catch {
+        std.json.Bad { .. } => fail sql.Error.Decode,
+    }
+}
+
+pub fn load_plan_json() -> str needs { sql.Db } fails { sql.Error } {
+    sql"SELECT body FROM plan WHERE id = 1".scalar<str>()?
+}
+
+pub fn summary() -> Summary needs { sql.Db } fails { sql.Error } {
+    Summary {
+        packets: sql"SELECT count(*) FROM packets".scalar<i64>()?,
+        crops: sql"SELECT count(*) FROM crops".scalar<i64>()?,
+        supplies: sql"SELECT count(*) FROM supplies".scalar<i64>()?,
+        tasks: sql"SELECT count(*) FROM tasks".scalar<i64>()?,
+        trays: sql"SELECT count(*) FROM trays".scalar<i64>()?,
+        open_tasks: sql"SELECT count(*) FROM tasks WHERE status = 'open'".scalar<i64>()?,
+        needed_supplies: sql"SELECT count(*) FROM supplies WHERE status = 'needed'".scalar<i64>()?,
+    }
+}
+
+pub fn now_ms() -> i64 needs { std.sys.Clock } {
+    std.time.wall_ns() / 1_000_000
+}
+
+pub fn new_id(prefix: str) -> str needs { std.sys.Clock } {
+    let out: str = prefix.clone()
+    std.text.push_i64(mut out, std.time.wall_ns())
+    out
+}
+
+pub fn insert_packet(p: Packet) needs { sql.Db } fails { sql.Error } {
+    let _ = sql"INSERT INTO packets(id, crop_slug, variety, quantity, status, notes, acquired_at, expires_at) VALUES(${p.id}, ${p.crop_slug}, ${p.variety}, ${p.quantity}, ${p.status}, ${p.notes}, ${p.acquired_at}, ${p.expires_at})".exec()?
+}
+
+pub fn insert_task(t: Task) needs { sql.Db } fails { sql.Error } {
+    let _ = sql"INSERT INTO tasks(id, title, status, due_at, completed_at, notes, crop_slug, packet_id, tray_id, source, temp_f, kind) VALUES(${t.id}, ${t.title}, ${t.status}, ${t.due_at}, ${t.completed_at}, ${t.notes}, ${t.crop_slug}, ${t.packet_id}, ${t.tray_id}, ${t.source}, ${t.temp_f}, ${t.kind})".exec()?
+}
+
+pub fn insert_supply(s: Supply) needs { sql.Db } fails { sql.Error } {
+    let _ = sql"INSERT INTO supplies(id, title, qty, unit, status, notes, needed_by, source, url) VALUES(${s.id}, ${s.title}, ${s.qty}, ${s.unit}, ${s.status}, ${s.notes}, ${s.needed_by}, ${s.source}, ${s.url})".exec()?
+}
+
+pub fn insert_tray(t: Tray) needs { sql.Db } fails { sql.Error } {
+    let rows: i64 = clamp_dim(t.rows)
+    let cols: i64 = clamp_dim(t.cols)
+    let cells: Option<i64> = .Some(rows * cols)
+    let _ = sql"INSERT INTO trays(id, crop_slug, variety, status, notes, sown_at, cells, label, rows, cols) VALUES(${t.id}, ${t.crop_slug}, ${t.variety}, ${t.status}, ${t.notes}, ${t.sown_at}, $cells, ${t.label}, $rows, $cols)".exec()?
+    if t.crop_slug.len() > 0 {
+        fill_tray(t.id, rows, cols, t.crop_slug, t.variety)?
+    }
+}
+
+priv fn fill_tray(tray_id: str, rows: i64, cols: i64, crop_slug: str, variety: str) needs { sql.Db } fails { sql.Error } {
+    for row in 0..rows {
+        for col in 0..cols {
+            let variety_opt: Option<str> = if variety.len() == 0 { .None } else { .Some(variety.clone()) }
+            let _ = sql"INSERT INTO tray_cells(tray_id, row_idx, col_idx, crop_slug, variety, packet_id) VALUES($tray_id, $row, $col, $crop_slug, $variety_opt, NULL)".exec()?
+        }
+    }
+}
+
+pub fn apply_tray_cells(tray_id: str, batch: Vec<CellAssign>) -> Vec<TrayCell> needs { sql.Db } fails { sql.Error } {
+    let .Some(tray) = get_tray(tray_id)? else {
+        fail sql.Error.NotFound
+    }
+    for cell in batch {
+        if cell.row < 0 || cell.col < 0 || cell.row >= tray.rows || cell.col >= tray.cols {
+            fail sql.Error.Usage
+        }
+        let clear: bool = cell.crop_slug is .None || (cell.crop_slug is .Some(slug) && slug.trim().len() == 0)
+        if clear {
+            let row: i64 = cell.row
+            let col: i64 = cell.col
+            let _ = sql"DELETE FROM tray_cells WHERE tray_id = $tray_id AND row_idx = $row AND col_idx = $col".exec()?
+        } else {
+            let .Some(raw_slug) = cell.crop_slug else {
+                fail sql.Error.Usage
+            }
+            let slug: str = raw_slug.trim()
+            if !crop_exists(slug)? {
+                fail sql.Error.Usage
+            }
+            let row: i64 = cell.row
+            let col: i64 = cell.col
+            let variety: Option<str> = cell.variety
+            let packet_id: Option<str> = cell.packet_id
+            let _ = sql"INSERT INTO tray_cells(tray_id, row_idx, col_idx, crop_slug, variety, packet_id) VALUES($tray_id, $row, $col, $slug, $variety, $packet_id) ON CONFLICT(tray_id, row_idx, col_idx) DO UPDATE SET crop_slug = excluded.crop_slug, variety = excluded.variety, packet_id = excluded.packet_id".exec()?
+        }
+    }
+    list_tray_cells(tray_id)?
+}
+
+pub fn toggle_task(id: str) -> bool needs { sql.Db, std.sys.Clock } fails { sql.Error } {
+    let .Some(status) = sql"SELECT status FROM tasks WHERE id = $id".scalar_opt<str>()? else {
+        return false
+    }
+    if status == "open" {
+        let done_at: i64 = now_ms()
+        let _ = sql"UPDATE tasks SET status = 'done', completed_at = $done_at WHERE id = $id".exec()?
+    } else {
+        let _ = sql"UPDATE tasks SET status = 'open', completed_at = NULL WHERE id = $id".exec()?
+    }
+    true
+}
+
+pub fn toggle_supply(id: str) -> bool needs { sql.Db } fails { sql.Error } {
+    let .Some(status) = sql"SELECT status FROM supplies WHERE id = $id".scalar_opt<str>()? else {
+        return false
+    }
+    let next: str = if status == "have" { "needed" } else { "have" }
+    let _ = sql"UPDATE supplies SET status = $next WHERE id = $id".exec()?
+    true
+}
+
+pub fn set_supply_status(id: str, status: str) -> bool needs { sql.Db } fails { sql.Error } {
+    if !supply_status_ok(status) {
+        fail sql.Error.Usage
+    }
+    if get_supply(id)? is .None {
+        return false
+    }
+    let _ = sql"UPDATE supplies SET status = $status WHERE id = $id".exec()?
+    true
+}
+
+pub fn toggle_tray(id: str) -> bool needs { sql.Db } fails { sql.Error } {
+    let .Some(status) = sql"SELECT status FROM trays WHERE id = $id".scalar_opt<str>()? else {
+        return false
+    }
+    let next: str = if status == "done" { "growing" } else { "done" }
+    let _ = sql"UPDATE trays SET status = $next WHERE id = $id".exec()?
+    true
+}
+
+priv fn seed_path(dir: str, name: str) -> str {
+    std.path.join(dir, name)
+}
+
+priv fn decode_seed<T: std.Json>(text: str) -> T fails { sql.Error } {
+    std.json.decode<T>(text) catch {
+        std.json.Bad { .. } => fail sql.Error.Decode,
+    }
+}
+
+priv fn insert_crop(c: Crop) needs { sql.Db } fails { sql.Error } {
+    let seasons_json: str = std.json.encode(c.seasons)
+    let edited: bool = c.edited
+    let _ = sql"INSERT INTO crops(id, slug, name, kind, edited, start_seeds, start_where, plant_out, soil_temp, depth, germ_temp, days_to_germinate, weeks_indoors, seasons_json, tip) VALUES(${c.id}, ${c.slug}, ${c.name}, ${c.kind}, $edited, ${c.start_seeds}, ${c.start_where}, ${c.plant_out}, ${c.soil_temp}, ${c.depth}, ${c.germ_temp}, ${c.days_to_germinate}, ${c.weeks_indoors}, $seasons_json, ${c.tip})".exec()?
+}
+
+pub fn seed_if_empty(seed_dir: str) needs { sql.Db, std.sys.Fs } fails { sql.Error, std.sys.IoError, std.Malformed } {
+    if crop_count()? > 0 {
+        return
+    }
+    let crops: Vec<Crop> = decode_seed<Vec<Crop>>(std.sys.Fs.read_text(seed_path(seed_dir, "crops.json"))?)?
+    let packets: Vec<Packet> = decode_seed<Vec<Packet>>(std.sys.Fs.read_text(seed_path(seed_dir, "packets.json"))?)?
+    let tasks: Vec<Task> = decode_seed<Vec<Task>>(std.sys.Fs.read_text(seed_path(seed_dir, "tasks.json"))?)?
+    let supplies: Vec<Supply> = decode_seed<Vec<Supply>>(std.sys.Fs.read_text(seed_path(seed_dir, "supplies.json"))?)?
+    let trays: Vec<Tray> = decode_seed<Vec<Tray>>(std.sys.Fs.read_text(seed_path(seed_dir, "trays.json"))?)?
+    let plan_body: str = std.sys.Fs.read_text(seed_path(seed_dir, "plan.json"))?
+    let _: Plan = decode_seed<Plan>(plan_body)?
+    for c in move crops {
+        insert_crop(c)?
+    }
+    for p in move packets {
+        insert_packet(p)?
+    }
+    for t in move tasks {
+        insert_task(t)?
+    }
+    for s in move supplies {
+        insert_supply(s)?
+    }
+    for t in move trays {
+        insert_tray(t)?
+    }
+    let _ = sql"INSERT INTO plan(id, body) VALUES(1, $plan_body)".exec()?
+}
+
+pub fn ensure_db_dir(db_path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    if !db_path.contains("/") {
+        return
+    }
+    let parent: str = std.path.parent(db_path) catch {
+        std.NotFound => return,
+    }
+    if parent.len() > 0 && parent != "." {
+        std.sys.Fs.make_dir_all(parent)?
+    }
+}
+
+pub fn packet_matches(p: Packet, q: str, status: str, crop: str) -> bool {
+    if status.len() > 0 && p.status != status {
+        return false
+    }
+    if crop.len() > 0 && p.crop_slug != crop {
+        return false
+    }
+    if q.len() == 0 {
+        return true
+    }
+    let needle: str = std.text.ascii_lower_str(q)
+    if std.text.ascii_lower_str(p.variety).contains(needle) {
+        return true
+    }
+    if std.text.ascii_lower_str(p.crop_slug).contains(needle) {
+        return true
+    }
+    if p.notes is .Some(notes) && std.text.ascii_lower_str(notes).contains(needle) {
+        return true
+    }
+    false
+}
+
+pub fn format_due(due_at: Option<i64>) -> str {
+    let .Some(ms) = due_at else {
+        return ""
+    }
+    let epoch: std.time.Timestamp = std.time.parse_rfc3339("1970-01-01T00:00:00Z") catch {
+        std.Malformed { .. } => return "",
+    }
+    let t: std.time.Timestamp = std.time.add(epoch, std.time.millis(ms)) catch {
+        std.Overflow => return "",
+    }
+    std.time.format_civil(std.time.at_offset(t, -21_600), "%b %e")
+}

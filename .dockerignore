@@ -1,0 +1,7 @@
+.blood
+.git
+data
+garden
+*.db
+*.db-wal
+*.db-shm
