@@ -1,0 +1,256 @@
+namespace garden
+
+fn body_text(move res: http.Response) -> str {
+    match move res.body {
+        .Text(t) => t,
+        .Empty => "",
+        .Bytes(_) => "",
+    }
+}
+
+test "seed fills the backup counts" {
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        init_schema()?
+        seed_if_empty("./seed")?
+        seed_if_empty("./seed")?
+        let sum: Summary = summary()?
+        assert sum.packets == 48
+        assert sum.crops == 38
+        assert sum.supplies == 15
+        assert sum.tasks == 19
+        assert sum.trays == 0
+        assert list_crops()?.len() == 38
+        assert load_plan()?.starts.len() > 0
+    }
+}
+
+test "toggling a task persists" {
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        init_schema()?
+        seed_if_empty("./seed")?
+        let tasks: Vec<Task> = list_tasks()?
+        let first: Task = tasks.get(0)?
+        assert first.status == "open"
+        assert toggle_task(first.id)?
+        let again: Vec<Task> = list_tasks()?
+        let found: bool = false
+        for t in again {
+            if t.id == first.id {
+                found = true
+                assert t.status == "done"
+            }
+        }
+        assert found
+        assert toggle_task(first.id)?
+    }
+}
+
+test "http pages and summary after seed" {
+    provide { std.sys.Host, sql.sqlite.Memory, GardenApp("") } {
+        init_schema()?
+        seed_if_empty("./seed")?
+        let health: http.Response = http.call(.Get, "/health")
+        assert health.status == 200
+        assert body_text(health).contains("ok")
+        let icon: http.Response = http.call(.Get, "/favicon.ico")
+        assert icon.status == 200
+        let sum: http.Response = http.call(.Get, "/api/summary")
+        assert sum.status == 200
+        let decoded: Summary = std.json.decode<Summary>(body_text(sum))?
+        assert decoded.packets == 48
+        assert decoded.crops == 38
+        assert decoded.supplies == 15
+        assert decoded.tasks == 19
+        assert decoded.trays == 0
+        for path in ["/", "/packets", "/guide", "/plan", "/trays", "/supplies"] {
+            let page: http.Response = http.call(.Get, path)
+            assert page.status == 200
+            assert body_text(page).contains("Shelby's Garden")
+        }
+        assert body_text(http.call(.Get, "/")).contains("Unzip")
+        assert body_text(http.call(.Get, "/packets")).contains("Cherokee Purple")
+        assert body_text(http.call(.Get, "/guide")).contains("Tomato")
+        assert body_text(http.call(.Get, "/supplies")).contains("heat mat")
+        assert body_text(http.call(.Get, "/supplies")).contains("Needed")
+        assert body_text(http.call(.Get, "/supplies")).contains("Ordered")
+        assert body_text(http.call(.Get, "/supplies")).contains("Have")
+    }
+}
+
+test "form toggle writes through" {
+    provide { std.sys.Host, sql.sqlite.Memory, GardenApp("") } {
+        init_schema()?
+        seed_if_empty("./seed")?
+        let tasks: Vec<Task> = list_tasks()?
+        let first: Task = tasks.get(0)?
+        let target: str = "/tasks/${first.id}/toggle"
+        let res: http.Response = http.call(.Post, target)
+        assert res.status == 303
+        let after: Vec<Task> = list_tasks()?
+        let done: bool = false
+        for t in after {
+            if t.id == first.id {
+                done = t.status == "done"
+            }
+        }
+        assert done
+    }
+}
+
+test "old tray tables gain grid columns" {
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        sql.exec_script("""
+CREATE TABLE trays (
+  id TEXT PRIMARY KEY,
+  crop_slug TEXT NOT NULL,
+  variety TEXT NOT NULL,
+  status TEXT NOT NULL,
+  notes TEXT,
+  sown_at INTEGER,
+  cells INTEGER
+);
+INSERT INTO trays(id, crop_slug, variety, status, notes, sown_at, cells)
+VALUES('tray-old', 'tomato', 'Yellow Pear', 'growing', NULL, 1, 50);
+""")?
+        init_schema()?
+        init_schema()?
+        let tray: Tray = get_tray("tray-old")?.unwrap_or(Tray {
+            id: "",
+            crop_slug: "",
+            variety: "",
+            status: "",
+            notes: .None,
+            sown_at: .None,
+            cells: .None,
+            label: .None,
+            rows: 0,
+            cols: 0,
+            assignments: [],
+        })
+        assert tray.rows == 5
+        assert tray.cols == 10
+        assert tray.cells is .Some(50)
+    }
+}
+
+test "grid tray cells assign and clear" {
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        init_schema()?
+        seed_if_empty("./seed")?
+        insert_tray(Tray {
+            id: "tray-grid",
+            crop_slug: "",
+            variety: "",
+            status: "growing",
+            notes: .None,
+            sown_at: .Some(1),
+            cells: .Some(72),
+            label: .Some("Heat mat"),
+            rows: 6,
+            cols: 12,
+            assignments: [],
+        })?
+        let assigned: Vec<TrayCell> = apply_tray_cells("tray-grid", [
+            CellAssign { row: 0, col: 0, crop_slug: .Some("tomato"), variety: .Some("Yellow Pear"), packet_id: .None },
+            CellAssign { row: 0, col: 1, crop_slug: .Some("pepper"), variety: .None, packet_id: .None },
+        ])?
+        assert assigned.len() == 2
+        let cleared: Vec<TrayCell> = apply_tray_cells("tray-grid", [
+            CellAssign { row: 0, col: 1, crop_slug: .Some(""), variety: .None, packet_id: .None },
+        ])?
+        assert cleared.len() == 1
+        let again: Vec<TrayCell> = list_tray_cells("tray-grid")?
+        assert again.len() == 1
+        let first: TrayCell = again.get(0)?
+        assert first.row == 0
+        assert first.col == 0
+        assert first.crop_slug is .Some("tomato")
+    }
+}
+
+test "tray cell web route saves while api stays token protected" {
+    provide { std.sys.Host, sql.sqlite.Memory, GardenApp("secret-token") } {
+        init_schema()?
+        seed_if_empty("./seed")?
+        let created: http.Response = http.call(.Post, "/api/trays", "Authorization: Bearer secret-token\r\nContent-Type: application/json\r\n", "{\"label\":\"Grid\",\"rows\":3,\"cols\":6}")
+        assert created.status == 201
+        let tray: Tray = std.json.decode<Tray>(body_text(created))?
+        assert tray.rows == 3
+        assert tray.cols == 6
+        let body: str = "{\"cells\":[{\"row\":0,\"col\":0,\"cropSlug\":\"tomato\",\"variety\":\"Yellow Pear\"},{\"row\":1,\"col\":2,\"cropSlug\":\"basil\"}]}"
+        let denied: http.Response = http.call(.Post, "/api/trays/${tray.id}/cells", "Content-Type: application/json\r\n", body)
+        assert denied.status == 401
+        let web: http.Response = http.call(.Post, "/trays/${tray.id}/cells", "Content-Type: application/json\r\n", body)
+        assert web.status == 200
+        let saved: CellsResponse = std.json.decode<CellsResponse>(body_text(web))?
+        assert saved.cells.len() == 2
+        let api_denied: http.Response = http.call(.Get, "/api/trays/${tray.id}/cells")
+        assert api_denied.status == 401
+        let api_ok: http.Response = http.call(.Get, "/api/trays/${tray.id}/cells", "Authorization: Bearer secret-token\r\n")
+        assert api_ok.status == 200
+        let loaded: CellsResponse = std.json.decode<CellsResponse>(body_text(api_ok))?
+        assert loaded.cells.len() == 2
+        let page: http.Response = http.call(.Get, "/trays")
+        assert page.status == 200
+        let html: str = body_text(page)
+        assert html.contains("Grid")
+        assert html.contains("Apply to selected")
+    }
+}
+
+test "supply ordered status and patch" {
+    provide { std.sys.Host, sql.sqlite.Memory, GardenApp("") } {
+        init_schema()?
+        seed_if_empty("./seed")?
+        let created: http.Response = http.call(.Post, "/api/supplies", "Content-Type: application/json\r\n", "{\"title\":\"Shade clips\",\"qty\":8,\"unit\":\"clips\",\"status\":\"ordered\",\"url\":\"https://example.test/clips\",\"neededBy\":1700000000000}")
+        assert created.status == 201
+        let made: Supply = std.json.decode<Supply>(body_text(created))?
+        assert made.status == "ordered"
+        assert made.url is .Some("https://example.test/clips")
+        assert made.needed_by is .Some(1_700_000_000_000)
+        let bad: http.Response = http.call(.Post, "/api/supplies", "Content-Type: application/json\r\n", "{\"title\":\"Bad\",\"status\":\"lost\"}")
+        assert bad.status == 400
+        let patched: http.Response = http.call(.Patch, "/api/supplies/${made.id}", "Content-Type: application/json\r\n", "{\"status\":\"have\",\"qty\":6,\"notes\":\"in the bin\"}")
+        assert patched.status == 200
+        let updated: Supply = std.json.decode<Supply>(body_text(patched))?
+        assert updated.status == "have"
+        assert updated.qty == 6
+        assert updated.title == "Shade clips"
+        assert updated.notes is .Some("in the bin")
+        assert updated.url is .Some("https://example.test/clips")
+        let invalid: http.Response = http.call(.Patch, "/api/supplies/${made.id}", "Content-Type: application/json\r\n", "{\"status\":\"lost\"}")
+        assert invalid.status == 400
+        let missing: http.Response = http.call(.Patch, "/api/supplies/does-not-exist", "Content-Type: application/json\r\n", "{\"status\":\"have\"}")
+        assert missing.status == 404
+        let page: http.Response = http.call(.Get, "/supplies")
+        assert page.status == 200
+        assert body_text(page).contains("Shade clips")
+        let form: http.Response = http.call(.Post, "/supplies/${made.id}/status", "Content-Type: application/x-www-form-urlencoded\r\n", "status=needed")
+        assert form.status == 303
+        let again: Supply = get_supply(made.id)?.unwrap_or(made)
+        assert again.status == "needed"
+    }
+}
+
+test "api token is enforced when set" {
+    provide { std.sys.Host, sql.sqlite.Memory, GardenApp("secret-token") } {
+        init_schema()?
+        seed_if_empty("./seed")?
+        let denied: http.Response = http.call(.Get, "/api/summary")
+        assert denied.status == 401
+        let ok: http.Response = http.call(.Get, "/api/summary", "Authorization: Bearer secret-token\r\n")
+        assert ok.status == 200
+        let page: http.Response = http.call(.Get, "/")
+        assert page.status == 200
+        let health: http.Response = http.call(.Get, "/health")
+        assert health.status == 200
+        let denied_patch: http.Response = http.call(.Patch, "/api/supplies/missing", "Content-Type: application/json\r\n", "{\"status\":\"have\"}")
+        assert denied_patch.status == 401
+        let supplies: Vec<Supply> = list_supplies()?
+        let first: Supply = supplies.get(0)?
+        let ok_patch: http.Response = http.call(.Patch, "/api/supplies/${first.id}", "Authorization: Bearer secret-token\r\nContent-Type: application/json\r\n", "{\"status\":\"ordered\"}")
+        assert ok_patch.status == 200
+        let patched: Supply = std.json.decode<Supply>(body_text(ok_patch))?
+        assert patched.status == "ordered"
+    }
+}

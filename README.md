@@ -1,70 +1,72 @@
 # Shelby's Garden
 
-A phone-first list for one household garden in Bee Cave–Marble Falls (Zone 8b/9a). Three tabs: what to do this week, packets and trays, and the planting guide. No accounts in v1. The pop-up greenhouse cues live at the top of This Week.
+Zone 8b/9a garden tracker for Bee Cave–Marble Falls. Server-rendered Blood app with SQLite, seeded from the Dec 15 backup so it opens with the real packets, crops, tasks, and supplies.
 
-The agronomy is in [`docs/v1-spec.md`](docs/v1-spec.md).
+This repository is the source of truth for the self-hosted Blood app. Pulse builds from the repo root (`Dockerfile`, `docker-compose.yml`, `package.blood`, `seed/`).
 
-## Convex
+## Local run
 
-```sh
-bun install
-npx convex dev
-npx convex env set SPROUT_API_TOKEN "$(openssl rand -hex 24)"
-npx convex run seed:run
-```
-
-`seed:run` is idempotent. Run it again after a crop-tip change. It will not uncheck the setup list.
-
-Sprout calls `https://<deployment>.convex.site/v1/*` with `Authorization: Bearer <SPROUT_API_TOKEN>`. Do not give Sprout a deploy key. The morning cron (12:30 UTC) opens today's unzip task, and the late-March–September shade task. A Monday cron opens sow and transplant tasks for windows that start that week.
-
-Put the deployment URL in `apps/garden/backend.ts` and the same origin in `apps/garden/app.ts`. Exact reads `grants` as a literal, so the grant is a separate string:
-
-```ts
-export const CONVEX_URL = "https://<name>.convex.cloud";
-```
-
-```ts
-export const grants = "net.fetch https://<name>.convex.cloud";
-```
-
-Leave both empty to run the demo packed in the app. The web preview works with no backend.
-
-## Exact app
-
-Clone [expo/exact](https://github.com/expo/exact) next to this repo (or set `EXACT` to that checkout). This repo does not vendor Exact.
+Install [Blood](https://github.com/anomalyco/blood) 0.0.19 (Clang 16+, Linux glibc 2.34+), then:
 
 ```sh
-git clone https://github.com/expo/exact.git ../exact
-cd apps/garden
-bun install
-bun exact.mjs web
+export PATH="$HOME/.blood/bin:$PATH"
+blood pkg fetch
+blood build
+mkdir -p data
+./garden
 ```
 
-`app.contract` is the view. `app.ts` is the data seam (`ConvexHttpClient` with `{ fetch, logger: false }`, refetch after each write). `app.contract.d.ts` is checked in so `tsc` runs without the Exact compiler; `bun exact.mjs contract types app.contract -o app.contract.d.ts` overwrites it. `app.test.contract` checks off today's unzip, adds a packet, and toggles the setup list.
+Open http://127.0.0.1:8080. Defaults:
 
-Check the contract when Exact is available:
+- `PORT=8080`
+- `GARDEN_DB_PATH=./data/garden.db`
+- `GARDEN_SEED_DIR=./seed`
+- `SPROUT_API_TOKEN` unset (JSON API is open for local dev)
+
+When `SPROUT_API_TOKEN` is set, `/api/*` requires `Authorization: Bearer <token>`. HTML pages and `/health` stay open.
+
+## SparkBox / Pulse Docker
 
 ```sh
-bun exact.mjs contract build app.contract --json --errors-only
-bun exact.mjs test web
+docker compose up --build -d
 ```
 
-## Shelby's phone
-
-Unsigned device IPA, then [AppDrop](https://appdrop.app). A free Apple ID install lasts about 7 days. No push.
+Compose persists SQLite at `./data:/data`, sets `PORT=8080` and `GARDEN_DB_PATH=/data/garden.db`, and health-checks `/health`. Put a token in the environment before exposing the API:
 
 ```sh
-cd apps/garden
-bun exact.mjs ios --device --release --unsigned --archive .exact/app.ipa --json
-npx appdrop .exact/app.ipa
-npx appdrop links
+SPROUT_API_TOKEN='choose-a-long-secret' docker compose up --build -d
 ```
 
-The iOS archive needs a Mac with Xcode. `bun exact.mjs setup --check --platform ios --device` names anything missing. Web and the Convex tests run without it.
+The image is Ubuntu 24.04 because Blood needs glibc 2.34+ and this binary currently links `GLIBC_2.38`. Terminate TLS in front of the container with SparkBox's Cloudflare Tunnel, Tailscale, or reverse proxy. Blood's TLS stack is unaudited.
 
-## Checks
+## Pages and API
+
+- `/` today and tasks
+- `/packets` seed packets
+- `/guide` and `/plan` crops and planting plan
+- `/trays` and `/supplies` — trays are row×column grids; select cells and assign a crop
+- Supplies use `needed`, `ordered`, and `have`
+- `/health`, `/api/summary`, `/api/packets`, `/api/crops`, `/api/tasks`, `/api/supplies`, `/api/trays`, `/api/trays/{id}`, `/api/trays/{id}/cells`, `/api/plan`
+- The trays page saves cells through `POST /trays/{id}/cells`, which stays available when `SPROUT_API_TOKEN` protects `/api/*`
+
+### Supplies JSON
+
+`POST /api/supplies` accepts `title` plus optional `qty`, `unit`, `notes`, `status` (`needed` | `ordered` | `have`, default `needed`), `url`, and `neededBy`. Invalid status returns HTTP 400.
+
+`PATCH /api/supplies/{id}` applies a partial update to `status`, `title`, `qty`, `unit`, `notes`, `neededBy`, and `url`. It returns 200 with the updated supply, 404 if the id is unknown, and 400 for an invalid status.
 
 ```sh
-bun run typecheck
-bun run test
+curl -sS -X PATCH http://127.0.0.1:8080/api/supplies/$ID \
+  -H 'Content-Type: application/json' \
+  -d '{"status":"ordered"}'
 ```
+
+## QA
+
+One command runs Blood check/test/build, boots a fresh seeded binary, smokes every HTML and JSON route, then drives Chromium at 1280px and 390px:
+
+```sh
+./scripts/qa.sh
+```
+
+Screenshots land in `/opt/cursor/artifacts/` when that directory exists, otherwise in `./qa-artifacts/`. The harness installs Playwright into a temp prefix if needed and uses system Chrome/Chromium.
