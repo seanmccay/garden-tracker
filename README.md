@@ -39,6 +39,8 @@ SPROUT_API_TOKEN='choose-a-long-secret' docker compose up --build -d
 
 The image is Ubuntu 24.04 because Blood needs glibc 2.34+ and this binary currently links `GLIBC_2.38`. Terminate TLS in front of the container with SparkBox's Cloudflare Tunnel, Tailscale, or reverse proxy. Blood's TLS stack is unaudited.
 
+Pushes to `main` publish `ghcr.io/seanmccay/garden-tracker:main` and `:sha-<shortsha>`. The container listens on `8080`, stores SQLite at `/data/garden.db` (`/data` is the volume), and serves `GET /health`.
+
 ## Pages and API
 
 - `/` today and tasks
