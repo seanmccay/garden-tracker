@@ -1,6 +1,6 @@
 # Shelby's Garden
 
-Zone 8b/9a garden tracker for Bee Cave–Marble Falls. Server-rendered Blood app with SQLite, seeded from the Dec 15 backup so it opens with the real packets, crops, tasks, and supplies.
+Zone 8b/9a garden tracker for Central Texas. Server-rendered Blood app with SQLite, seeded with small sample packets, crops, tasks, and supplies.
 
 This repository is the source of truth for the self-hosted Blood app. Pulse builds from the repo root (`Dockerfile`, `docker-compose.yml`, `package.blood`, `seed/`).
 
@@ -70,3 +70,7 @@ One command runs Blood check/test/build, boots a fresh seeded binary, smokes eve
 ```
 
 Screenshots land in `/opt/cursor/artifacts/` when that directory exists, otherwise in `./qa-artifacts/`. The harness installs Playwright into a temp prefix if needed and uses system Chrome/Chromium.
+
+## License
+
+MIT. See [LICENSE](LICENSE). Copyright 2026 Sean McCay.

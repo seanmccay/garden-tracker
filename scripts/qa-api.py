@@ -71,7 +71,7 @@ def main() -> None:
 
     html_ok("/", "Unzip")
     html_ok("/trays", "Trays")
-    html_ok("/packets", "Cherokee Purple")
+    html_ok("/packets", "Sample Cherry")
     html_ok("/supplies", "Needed")
     html_ok("/plan", "Planting guide")
     html_ok("/guide", "Tomato")
@@ -85,7 +85,7 @@ def main() -> None:
     for key in ("packets", "crops", "supplies", "tasks", "trays", "openTasks", "neededSupplies"):
         if key not in summary:
             raise SystemExit(f"summary missing {key}")
-    if summary["packets"] != 48 or summary["crops"] != 38 or summary["supplies"] != 15:
+    if summary["packets"] != 4 or summary["crops"] != 4 or summary["supplies"] != 4:
         raise SystemExit(f"unexpected seed counts {summary}")
     print("ok /api/summary")
 
@@ -132,7 +132,7 @@ def main() -> None:
     _, _, cells = request(
         "POST",
         f"/api/trays/{tid}/cells",
-        {"cells": [{"row": 0, "col": 0, "cropSlug": "tomato", "variety": "Yellow Pear"}]},
+        {"cells": [{"row": 0, "col": 0, "cropSlug": "tomato", "variety": "Sample Cherry"}]},
         expect=200,
     )
     if len(cells.get("cells", [])) != 1:
