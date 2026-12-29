@@ -1,1 +1,46 @@
-[{"id":"kd76w2rr6z337rarp5b1k4h2sd8k418y","neededBy":null,"notes":null,"qty":4,"source":"sprout","status":"needed","title":"1-inch ratchet straps","unit":"straps","url":null},{"id":"kd76e5j9zwrqtnz84mynqxz79h8k418m","neededBy":null,"notes":"Arrived Dec 3, 2026 (Walmart order). Bought as the 12-inch FDM set.","qty":4,"source":"sprout","status":"have","title":"12-inch steel auger ground anchors (FDM 4-pack)","unit":"anchors","url":null},{"id":"kd71nkvhezssmbfq4emxvd4s6x8k46y7","neededBy":null,"notes":null,"qty":1,"source":"sprout","status":"needed","title":"40% shade cloth for roof and west side","unit":"piece","url":null},{"id":"kd7byrtbtf1491548c10dten3d8kc0q6","neededBy":null,"notes":"Mixed sizes; exact count not counted","qty":1,"source":"sprout","status":"have","title":"Clay and plastic pots","unit":"set","url":null},{"id":"kd7c3s7yn46m8yf61q424d4mds8kd6bk","neededBy":null,"notes":null,"qty":1,"source":"sprout","status":"have","title":"Hand trowel","unit":"each","url":null},{"id":"kd7a76423swcxbc8kzpags3g2s8kdrzw","neededBy":null,"notes":"Quantity not counted","qty":1,"source":"sprout","status":"have","title":"Plant labels","unit":"set","url":null},{"id":"kd74effgsy23jcpbxthy80bk598kd06r","neededBy":null,"notes":"A couple of ropes; exact count not counted","qty":1,"source":"sprout","status":"have","title":"Rope for tying down greenhouse","unit":"set","url":null},{"id":"kd79af34rkmcz1qms39671jgp58kc7g2","neededBy":null,"notes":"2 trays, measured 10x20 in.","qty":2,"source":"sprout","status":"have","title":"Seed trays with clear covers (10x20)","unit":"trays","url":null},{"id":"kd7dq6ssg18e1yrxqnxkpaskp58k4sev","neededBy":null,"notes":"Jiffy Natural & Organic Seed Starter Mix, 2x12 qt (24 qt). Walmart order 200016274517407, arrived Dec 2026.","qty":1,"source":"sprout","status":"have","title":"Seed-starting mix","unit":"bag","url":null},{"id":"kd7795gk7q9ncfgmzas5qadwjs8k4gwt","neededBy":null,"notes":"2x BN-LINK 10x20.75 heat mat + digital thermostat combo (ETL). Walmart order 200016274517407, arrived Dec 2026.","qty":2,"source":"sprout","status":"have","title":"Seedling heat mat","unit":"mat","url":null},{"id":"kd70w3ygys57hvgx4ehf4vx3958k4bhw","neededBy":null,"notes":null,"qty":8,"source":"sprout","status":"needed","title":"Shade cloth clips","unit":"clips","url":null},{"id":"kd78n14pw0vsefvjz5b2vkz9an8k5y1z","neededBy":null,"notes":"Arrived Dec 2026. Plan: top shelf, shaded from direct sun; assume bottom shelf ~10F cooler.","qty":1,"source":"sprout","status":"have","title":"Shelly H&T Gen3 Wi-Fi temp/humidity sensor (top shelf)","unit":"sensor","url":null},{"id":"kd7cp9z6yrkrcx2r9kpytt6j358kcc1h","neededBy":null,"notes":"Plastic shelf near the house","qty":1,"source":"sprout","status":"have","title":"Shelving unit (outdoor, 4 shelves)","unit":"shelf","url":null},{"id":"kd7agjn851d6zgbm6cfbq6vph98kdnyy","neededBy":null,"notes":"Several, folded on top shelf; exact count not counted","qty":1,"source":"sprout","status":"have","title":"Soft fabric planters","unit":"set","url":null},{"id":"kd7dt6w1ptwa8z6ffvt81q2avn8k4drb","neededBy":null,"notes":null,"qty":1,"source":"sprout","status":"needed","title":"Watering can with gentle rose or spray bottle","unit":"each","url":null}]
+[
+  {
+    "id": "sample-supply-clips",
+    "neededBy": null,
+    "notes": "Sample supply for the demo garden.",
+    "qty": 8,
+    "source": "sample",
+    "status": "needed",
+    "title": "Shade cloth clips",
+    "unit": "clips",
+    "url": null
+  },
+  {
+    "id": "sample-supply-mat",
+    "neededBy": null,
+    "notes": "Sample heat mat.",
+    "qty": 1,
+    "source": "sample",
+    "status": "have",
+    "title": "Seedling heat mat",
+    "unit": "mat",
+    "url": null
+  },
+  {
+    "id": "sample-supply-labels",
+    "neededBy": null,
+    "notes": null,
+    "qty": 1,
+    "source": "sample",
+    "status": "ordered",
+    "title": "Plant labels",
+    "unit": "set",
+    "url": null
+  },
+  {
+    "id": "sample-supply-trowel",
+    "neededBy": null,
+    "notes": null,
+    "qty": 1,
+    "source": "sample",
+    "status": "have",
+    "title": "Hand trowel",
+    "unit": "each",
+    "url": null
+  }
+]

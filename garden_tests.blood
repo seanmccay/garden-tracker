@@ -14,12 +14,12 @@ test "seed fills the backup counts" {
         seed_if_empty("./seed")?
         seed_if_empty("./seed")?
         let sum: Summary = summary()?
-        assert sum.packets == 48
-        assert sum.crops == 38
-        assert sum.supplies == 15
-        assert sum.tasks == 19
+        assert sum.packets == 4
+        assert sum.crops == 4
+        assert sum.supplies == 4
+        assert sum.tasks == 3
         assert sum.trays == 0
-        assert list_crops()?.len() == 38
+        assert list_crops()?.len() == 4
         assert load_plan()?.starts.len() > 0
     }
 }
@@ -57,10 +57,10 @@ test "http pages and summary after seed" {
         let sum: http.Response = http.call(.Get, "/api/summary")
         assert sum.status == 200
         let decoded: Summary = std.json.decode<Summary>(body_text(sum))?
-        assert decoded.packets == 48
-        assert decoded.crops == 38
-        assert decoded.supplies == 15
-        assert decoded.tasks == 19
+        assert decoded.packets == 4
+        assert decoded.crops == 4
+        assert decoded.supplies == 4
+        assert decoded.tasks == 3
         assert decoded.trays == 0
         for path in ["/", "/packets", "/guide", "/plan", "/trays", "/supplies"] {
             let page: http.Response = http.call(.Get, path)
@@ -68,7 +68,7 @@ test "http pages and summary after seed" {
             assert body_text(page).contains("Shelby's Garden")
         }
         assert body_text(http.call(.Get, "/")).contains("Unzip")
-        assert body_text(http.call(.Get, "/packets")).contains("Cherokee Purple")
+        assert body_text(http.call(.Get, "/packets")).contains("Sample Cherry")
         assert body_text(http.call(.Get, "/guide")).contains("Tomato")
         assert body_text(http.call(.Get, "/supplies")).contains("heat mat")
         assert body_text(http.call(.Get, "/supplies")).contains("Needed")
@@ -110,7 +110,7 @@ CREATE TABLE trays (
   cells INTEGER
 );
 INSERT INTO trays(id, crop_slug, variety, status, notes, sown_at, cells)
-VALUES('tray-old', 'tomato', 'Yellow Pear', 'growing', NULL, 1, 50);
+VALUES('tray-old', 'tomato', 'Sample Cherry', 'growing', NULL, 1, 50);
 """)?
         init_schema()?
         init_schema()?
@@ -151,7 +151,7 @@ test "grid tray cells assign and clear" {
             assignments: [],
         })?
         let assigned: Vec<TrayCell> = apply_tray_cells("tray-grid", [
-            CellAssign { row: 0, col: 0, crop_slug: .Some("tomato"), variety: .Some("Yellow Pear"), packet_id: .None },
+            CellAssign { row: 0, col: 0, crop_slug: .Some("tomato"), variety: .Some("Sample Cherry"), packet_id: .None },
             CellAssign { row: 0, col: 1, crop_slug: .Some("pepper"), variety: .None, packet_id: .None },
         ])?
         assert assigned.len() == 2
@@ -177,7 +177,7 @@ test "tray cell web route saves while api stays token protected" {
         let tray: Tray = std.json.decode<Tray>(body_text(created))?
         assert tray.rows == 3
         assert tray.cols == 6
-        let body: str = "{\"cells\":[{\"row\":0,\"col\":0,\"cropSlug\":\"tomato\",\"variety\":\"Yellow Pear\"},{\"row\":1,\"col\":2,\"cropSlug\":\"basil\"}]}"
+        let body: str = "{\"cells\":[{\"row\":0,\"col\":0,\"cropSlug\":\"tomato\",\"variety\":\"Sample Cherry\"},{\"row\":1,\"col\":2,\"cropSlug\":\"basil\"}]}"
         let denied: http.Response = http.call(.Post, "/api/trays/${tray.id}/cells", "Content-Type: application/json\r\n", body)
         assert denied.status == 401
         let web: http.Response = http.call(.Post, "/trays/${tray.id}/cells", "Content-Type: application/json\r\n", body)

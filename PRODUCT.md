@@ -12,7 +12,7 @@ Blood (`pkg/http`, `pkg/sql` + `sql.sqlite`), server-rendered HTML/CSS, SQLite, 
 
 ## Users
 
-Sean, tracking Shelby's Garden in Zone 8b/9a (Bee Cave–Marble Falls, Central Texas) from a phone, often outdoors or in the pop-up greenhouse.
+Sean, tracking Shelby's Garden in Zone 8b/9a (Central Texas) from a phone, often outdoors or in the pop-up greenhouse.
 
 ## Product Purpose
 
@@ -20,7 +20,7 @@ Keep seed packets, planting windows, trays, supplies, and daily greenhouse tasks
 
 ## Operating Context
 
-Self-hosted on SparkBox. TLS is terminated by Cloudflare Tunnel, Tailscale, or a reverse proxy. Used on iOS Safari. Seeded from the Dec 15 production backup.
+Self-hosted on SparkBox. TLS is terminated by Cloudflare Tunnel, Tailscale, or a reverse proxy. Used on iOS Safari. Seeded with small sample data.
 
 ## Capabilities and Constraints
 

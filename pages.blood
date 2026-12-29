@@ -381,7 +381,7 @@ priv fn push_supply_group(mut b: http.HtmlBuf, supplies: [Supply], status: str, 
 
 pub fn page_today(tasks: Vec<Task>, sum: Summary) -> http.SafeHtml {
     let b: http.HtmlBuf = http.HtmlBuf.with_capacity(8_192)
-    b.raw("<header class=\"app\"><h1>Shelby's Garden</h1><p>Zone 8b/9a · Bee Cave to Marble Falls</p></header>")
+    b.raw("<header class=\"app\"><h1>Shelby's Garden</h1><p>Zone 8b/9a · Central Texas</p></header>")
     b.raw("<div class=\"wrap\">")
     b.raw("<div class=\"banner\"><strong>Pop-up greenhouse heat safety</strong>")
     b.raw("Unzip doors and vents before the sun is high. Clip shade cloth on by 85°F, and move trays out if the house hits 100°F. A zipped January greenhouse can cook seedlings.")
@@ -483,7 +483,7 @@ pub fn page_packets(packets: Vec<Packet>, crops: Vec<Crop>, q: str, status: str,
         b.raw("</option>")
     }
     b.raw("</select></label>")
-    b.raw("<label>Variety<input name=\"variety\" required placeholder=\"Cherokee Purple\"></label>")
+    b.raw("<label>Variety<input name=\"variety\" required placeholder=\"Sample Cherry\"></label>")
     b.raw("<label>Quantity<input name=\"quantity\" type=\"number\" min=\"0\" value=\"0\"></label>")
     b.raw("<label>Notes<textarea name=\"notes\" placeholder=\"Packed for, days to maturity…\"></textarea></label>")
     b.raw("<button type=\"submit\">Save packet</button></form>")
@@ -996,7 +996,7 @@ pub fn page_trays(trays: Vec<Tray>, crops: Vec<Crop>) -> http.SafeHtml {
         b.raw("</option>")
     }
     b.raw("</select></label>")
-    b.raw("<label>Variety<input name=\"variety\" placeholder=\"Yellow Pear\"></label>")
+    b.raw("<label>Variety<input name=\"variety\" placeholder=\"Sample Cherry\"></label>")
     b.raw("<label>Notes<textarea name=\"notes\"></textarea></label>")
     b.raw("<button type=\"submit\">Add tray</button></form>")
     b.raw("<script>")
